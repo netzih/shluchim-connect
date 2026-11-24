@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Deploys ~/dev/connect to connect.example.com (Plesk, my-server subscription).
+# Usage: deploy/deploy.sh [--vendor]   (--vendor rebuilds and uploads production dependencies)
+set -euo pipefail
+
+HOST=my-server
+DIR=/var/www/vhosts/example.com/connect.example.com
+PHP=/opt/plesk/php/8.4/bin/php
+cd "$(dirname "$0")/.."
+
+npm run build >/dev/null
+
+if [[ "${1:-}" == "--vendor" ]]; then
+    # The server's composer cannot reach GitHub, so production dependencies are built here.
+    BUILD=$(mktemp -d)
+    cp composer.json composer.lock "$BUILD"/
+    (cd "$BUILD" && composer install --no-dev -o -n --no-scripts -q)
+    rsync -az --delete "$BUILD/vendor/" "$HOST:$DIR/vendor/"
+    rm -rf "$BUILD"
+fi
+
+rsync -az --delete \
+    --exclude='.git/' --exclude='vendor/' --exclude='node_modules/' --exclude='.env' --exclude='.env.*' \
+    --exclude='database/*.sqlite*' --exclude='storage/app/' --exclude='storage/logs/*' --exclude='storage/framework/cache/data/*' \
+    --exclude='storage/framework/sessions/*' --exclude='storage/framework/views/*' --exclude='bootstrap/cache/*.php' \
+    --exclude='public/storage' --exclude='public/css/filament/' --exclude='public/js/filament/' --exclude='public/fonts/filament/' \
+    --exclude='.claude/' --exclude='.mcp.json' --exclude='tests/' --exclude='.phpunit.result.cache' --exclude='public/hot' \
+    --exclude='.php-version' --exclude='.php-ini' \
+    ./ "$HOST:$DIR/"
+
+ssh "$HOST" "cd $DIR && $PHP artisan package:discover -q && $PHP artisan migrate --force -n && $PHP artisan filament:assets -q && ([ -L public/storage ] || $PHP artisan storage:link -q) && $PHP artisan optimize -q && $PHP artisan queue:restart -q"
+echo "Deployed."

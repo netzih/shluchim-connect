@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Services;
+
+use App\Jobs\SyncMessageToCrm;
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\User;
+use RuntimeException;
+
+/**
+ * Sends a reply from the organization's number, enforcing opt-outs and the outbound switch.
+ */
+class MessageSender
+{
+    public const MAX_LENGTH = 1600;
+
+    public function send(Conversation $conversation, string $body, User $sender): Message
+    {
+        $organization = $conversation->organization;
+
+        if (! $organization->sms_outbound_enabled) {
+            throw new RuntimeException('Replies are turned off until texting registration (A2P 10DLC) is approved.');
+        }
+
+        if ($conversation->isOptedOut()) {
+            throw new RuntimeException('This person replied STOP. They have to text START before you can message them again.');
+        }
+
+        $sid = $organization->telephony()->sendSms($conversation->phone, $body);
+
+        $message = $conversation->messages()->create([
+            'organization_id' => $organization->id,
+            'direction' => 'outbound',
+            'body' => $body,
+            'provider_sid' => $sid,
+            'status' => 'queued',
+            'sent_by_user_id' => $sender->id,
+        ]);
+
+        $conversation->recordOutbound($body);
+        SyncMessageToCrm::dispatch($message);
+
+        return $message;
+    }
+}

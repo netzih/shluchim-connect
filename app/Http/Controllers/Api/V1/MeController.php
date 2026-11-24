@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Organization;
+use App\Services\WebPushGateway;
+use App\Support\PhoneNumber;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+class MeController extends Controller
+{
+    public function show(Request $request, WebPushGateway $push): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'phone_display' => PhoneNumber::display($user->phone),
+            'push_public_key' => $push->isConfigured() ? $push->publicKey() : null,
+            'app_version' => self::appVersion(),
+            'organizations' => $user->organizations->map(fn (Organization $organization): array => [
+                'slug' => $organization->slug,
+                'name' => $organization->name,
+                'role' => $organization->pivot->role,
+                'number' => PhoneNumber::display($organization->phone_number),
+                'can_reply' => $organization->sms_outbound_enabled,
+                'unread' => (int) $organization->conversations()->where('status', 'open')->sum('unread_count'),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Saves the phone number that rings when this person places a call.
+     */
+    public function update(Request $request, WebPushGateway $push): JsonResponse
+    {
+        $request->validate(['phone' => ['nullable', 'string', 'max:30']]);
+        $phone = PhoneNumber::toE164($request->input('phone'));
+
+        if ($request->filled('phone') && ! $phone) {
+            throw ValidationException::withMessages(['phone' => 'Enter a valid phone number.']);
+        }
+
+        $request->user()->update(['phone' => $phone]);
+
+        return $this->show($request, $push);
+    }
+
+    /**
+     * Changes with every frontend build, so open inboxes know to reload after a deploy.
+     */
+    public static function appVersion(): string
+    {
+        $manifest = public_path('build/manifest.json');
+
+        return is_file($manifest) ? substr(md5_file($manifest), 0, 12) : 'dev';
+    }
+}
