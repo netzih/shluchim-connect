@@ -13,6 +13,7 @@ class CallsTable
         'answered' => 'Answered',
         'voicemail' => 'Voicemail',
         'after_hours' => 'After hours',
+        'emergency' => 'Emergency, not answered',
         'shabbos' => 'Shabbos / Yom Tov',
     ];
 
@@ -31,6 +32,7 @@ class CallsTable
                         'answered' => 'success',
                         'voicemail' => 'warning',
                         'shabbos' => 'info',
+                        'emergency' => 'danger',
                         default => 'gray',
                     }),
                 TextColumn::make('duration')->label('Length')->formatStateUsing(fn (?int $state): string => $state ? gmdate($state >= 3600 ? 'G:i:s' : 'i:s', $state) : '—'),

@@ -64,6 +64,19 @@ class TelnyxVoiceFlowTest extends TestCase
         $this->assertDatabaseHas('calls', ['call_sid' => 'v3:abc123', 'organization_id' => $this->organization->id]);
     }
 
+    public function test_after_hours_emergency_key_falls_through_to_the_telnyx_url_when_nothing_is_pressed(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-23 21:00', 'America/Los_Angeles'));
+        $this->organization->update(['emergency_enabled' => true, 'emergency_phone' => '+15105550999']);
+        $url = url("/telnyx/{$this->organization->uuid}/voice/after-hours-key");
+
+        $this->telnyxPost('incoming')
+            ->assertSee('<Gather', false)
+            ->assertSee('<Redirect>'.$url.'</Redirect>', false);
+
+        $this->telnyxPost('after-hours-key', ['Digits' => '9'])->assertSee('+15105550999');
+    }
+
     public function test_pressing_a_key_forwards_the_call_with_the_announcement(): void
     {
         $this->telnyxPost('menu', ['Digits' => '1'], ['attempt' => 1])

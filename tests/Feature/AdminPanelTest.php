@@ -52,6 +52,36 @@ class AdminPanelTest extends TestCase
         $this->assertSame(['10:00', '18:00'], $hours['1']);
     }
 
+    public function test_owner_can_turn_on_the_emergency_line(): void
+    {
+        Livewire::test(EditOrganization::class)
+            ->set('data.emergency_enabled', true)
+            ->set('data.emergency_digit', 8)
+            ->set('data.emergency_phone', '510-555-0999')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $organization = $this->organization->fresh();
+        $this->assertTrue($organization->emergency_enabled);
+        $this->assertSame(8, $organization->emergency_digit);
+        $this->assertSame('+15105550999', $organization->emergency_phone);
+    }
+
+    public function test_the_emergency_line_needs_a_valid_number(): void
+    {
+        Livewire::test(EditOrganization::class)
+            ->set('data.emergency_enabled', true)
+            ->set('data.emergency_phone', '')
+            ->call('save')
+            ->assertHasErrors(['data.emergency_phone' => 'required']);
+
+        Livewire::test(EditOrganization::class)
+            ->set('data.emergency_enabled', true)
+            ->set('data.emergency_phone', '123')
+            ->call('save')
+            ->assertHasErrors(['data.emergency_phone']);
+    }
+
     public function test_saving_without_a_new_token_keeps_the_saved_token(): void
     {
         Livewire::test(EditOrganization::class)

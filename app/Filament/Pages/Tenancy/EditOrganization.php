@@ -11,6 +11,7 @@ use App\Support\PhoneNumber;
 use App\Telephony\TelephonyManager;
 use App\Telephony\TelnyxProvider;
 use App\Telephony\TwilioProvider;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -252,7 +253,7 @@ class EditOrganization extends EditTenantProfile
                 ->columns(2),
 
             Section::make('Office hours')
-                ->description('During these hours callers get the menu. Outside them they go to voicemail.')
+                ->description('During these hours callers get the menu. Outside them they go to voicemail, or can press the emergency key if that is on.')
                 ->schema(collect(self::DAYS)->map(fn (string $label, string $day) => Grid::make(3)->schema([
                     Toggle::make("hours.{$day}.open")->label($label)->inline(false)->live(),
                     TimePicker::make("hours.{$day}.from")->label('From')->seconds(false)
@@ -260,6 +261,41 @@ class EditOrganization extends EditTenantProfile
                     TimePicker::make("hours.{$day}.to")->label('To')->seconds(false)
                         ->visible(fn (Get $get): bool => (bool) $get("hours.{$day}.open")),
                 ]))->values()->all()),
+
+            Section::make('After-hours emergency line')
+                ->description('Outside office hours, callers can press a key to ring someone instead of leaving a message. Not used on Shabbos and Yom Tov.')
+                ->schema([
+                    Toggle::make('emergency_enabled')
+                        ->label('Offer an emergency key after hours')
+                        ->live()
+                        ->columnSpanFull(),
+                    Select::make('emergency_digit')
+                        ->label('Emergency key')
+                        ->options(array_combine(range(0, 9), array_map('strval', range(0, 9))))
+                        ->required()
+                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
+                    TextInput::make('emergency_phone')
+                        ->label('Ring this number')
+                        ->tel()
+                        ->placeholder('510-555-1234')
+                        ->helperText('Never shown or read to callers. If nobody presses 1 to accept, the caller goes to voicemail.')
+                        ->required(fn (Get $get): bool => (bool) $get('emergency_enabled'))
+                        ->formatStateUsing(fn (?string $state): string => PhoneNumber::display($state))
+                        ->dehydrateStateUsing(fn (?string $state): ?string => PhoneNumber::toE164($state))
+                        ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                            if (filled($value) && PhoneNumber::toE164((string) $value) === null) {
+                                $fail('Enter a valid phone number.');
+                            }
+                        })
+                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
+                    Textarea::make('emergency_prompt')
+                        ->label('What callers hear after the after-hours message')
+                        ->rows(2)
+                        ->placeholder(fn (Get $get): string => 'If this is an emergency, press '.($get('emergency_digit') ?? 9).'. Otherwise, stay on the line to leave a message.')
+                        ->columnSpanFull()
+                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
+                ])
+                ->columns(2),
 
             Section::make('Forwarded calls')
                 ->schema([

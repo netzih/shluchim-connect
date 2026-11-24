@@ -85,6 +85,84 @@ class VoiceFlowTest extends TestCase
         $this->assertSame('after_hours', Call::first()->outcome);
     }
 
+    private function withEmergencyLine(array $settings = []): void
+    {
+        $this->organization->update(['emergency_enabled' => true, 'emergency_phone' => '+15105550999', ...$settings]);
+    }
+
+    public function test_after_hours_offers_the_emergency_key_when_it_is_on(): void
+    {
+        $this->at('2026-11-23 19:30');
+        $this->withEmergencyLine();
+
+        $this->twilioPost('incoming')
+            ->assertSee('<Gather', false)
+            ->assertSee('Our office is currently closed.')
+            ->assertSee('If this is an emergency, press 9. Otherwise, stay on the line to leave a message.')
+            ->assertSee('/voice/after-hours-key', false)
+            ->assertDontSee('To reach Rabbi Test');
+
+        $this->assertSame('after_hours', Call::first()->outcome);
+    }
+
+    public function test_the_emergency_line_needs_a_number(): void
+    {
+        $this->at('2026-11-23 19:30');
+        $this->organization->update(['emergency_enabled' => true, 'emergency_phone' => null]);
+
+        $this->twilioPost('incoming')->assertDontSee('<Gather', false)->assertSee('/voice/voicemail', false);
+        $this->twilioPost('after-hours-key', ['Digits' => '9'])->assertSee('/voice/voicemail', false)->assertDontSee('<Dial', false);
+    }
+
+    public function test_pressing_the_emergency_key_rings_the_emergency_number(): void
+    {
+        $this->withEmergencyLine(['emergency_digit' => 5]);
+
+        $this->twilioPost('after-hours-key', ['Digits' => '5'])
+            ->assertSee('<Dial', false)
+            ->assertSee('+15105550999')
+            ->assertSee('callerId="+14155550123"', false)
+            ->assertSee('emergency=1', false)
+            ->assertSee('/voice/dial-done', false);
+
+        $this->assertSame('emergency', Call::first()->outcome);
+    }
+
+    public function test_other_keys_or_silence_after_hours_go_to_voicemail(): void
+    {
+        $this->withEmergencyLine();
+
+        $this->twilioPost('after-hours-key', ['Digits' => '1'])->assertSee('/voice/voicemail', false)->assertDontSee('<Dial', false);
+        $this->twilioPost('after-hours-key', ['Digits' => ''])->assertSee('/voice/voicemail', false)->assertDontSee('<Dial', false);
+    }
+
+    public function test_the_emergency_announcement_says_it_is_an_emergency(): void
+    {
+        $this->organization->update(['whisper_message' => 'Shul call, press 1.']);
+
+        $this->twilioPost('whisper', [], ['call' => 1, 'emergency' => 1])->assertSee('Emergency call for Chabad Test Center. Press 1 to accept.');
+        $this->twilioPost('whisper', [], ['call' => 1])->assertSee('Shul call, press 1.');
+    }
+
+    public function test_an_unanswered_emergency_goes_to_voicemail_and_stays_marked(): void
+    {
+        $this->withEmergencyLine();
+        Call::create(['organization_id' => $this->organization->id, 'call_sid' => 'CA123', 'outcome' => 'emergency']);
+
+        $this->twilioPost('dial-done', ['DialCallStatus' => 'no-answer'])->assertSee('/voice/voicemail', false);
+        $this->twilioPost('voicemail')->assertSee('<Record', false);
+
+        $this->assertSame('emergency', Call::first()->outcome);
+    }
+
+    public function test_the_emergency_key_is_not_offered_on_shabbos(): void
+    {
+        $this->at('2026-11-28 12:00');
+        $this->withEmergencyLine();
+
+        $this->twilioPost('incoming')->assertDontSee('emergency')->assertSee('<Hangup', false);
+    }
+
     public function test_office_hours_include_sunday(): void
     {
         $this->at('2026-11-22 12:00'); // Sunday

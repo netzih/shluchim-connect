@@ -42,8 +42,7 @@ class VoiceController extends Controller
 
             case LineStatus::AfterHours:
                 $call->update(['outcome' => 'after_hours']);
-                $this->speak($response, $organization, 'after_hours', $organization->afterHoursText());
-                $response->redirect($this->url('voicemail', $organization));
+                $this->afterHoursPrompt($response, $organization);
                 break;
 
             case LineStatus::Open:
@@ -107,6 +106,36 @@ class VoiceController extends Controller
     }
 
     /**
+     * After hours: the emergency key rings the emergency number; anything else (or nothing) goes to voicemail.
+     */
+    public function afterHoursKey(Request $request, Organization $organization): Response
+    {
+        $response = new VoiceResponse;
+
+        if (! $organization->offersEmergencyLine() || $request->input('Digits') !== (string) $organization->emergency_digit) {
+            $response->redirect($this->url('voicemail', $organization));
+
+            return $this->twiml($response);
+        }
+
+        $call = $this->callFor($request, $organization);
+        $call->update(['outcome' => 'emergency']);
+
+        $this->say($response, $organization, 'Please hold while we connect you.');
+        $dial = $response->dial('', [
+            'action' => $this->url('dial-done', $organization),
+            'timeout' => $organization->ring_timeout,
+            'callerId' => $this->callerIdFor($request, $organization),
+            'answerOnBridge' => 'true',
+        ]);
+        $dial->number($organization->emergency_phone, [
+            'url' => $this->url('whisper', $organization, ['call' => $call->id, 'emergency' => 1]),
+        ]);
+
+        return $this->twiml($response);
+    }
+
+    /**
      * Plays to the staff member who answered, so a personal voicemail or a missed press sends the caller to the org's voicemail.
      */
     public function whisper(Request $request, Organization $organization): Response
@@ -117,7 +146,7 @@ class VoiceController extends Controller
             'timeout' => 6,
             'action' => $this->url('whisper-accept', $organization, ['call' => $request->query('call')]),
         ]);
-        $this->say($gather, $organization, $organization->whisperText());
+        $this->say($gather, $organization, $organization->whisperText(emergency: $request->boolean('emergency')));
         $response->hangup();
 
         return $this->twiml($response);
@@ -160,7 +189,8 @@ class VoiceController extends Controller
         $call = $this->callFor($request, $organization);
         $extension = $this->extensionFromQuery($request, $organization);
 
-        if (! in_array($call->outcome, ['shabbos', 'answered'], true)) {
+        // An emergency nobody picked up stays marked as one in the call log.
+        if (! in_array($call->outcome, ['shabbos', 'answered', 'emergency'], true)) {
             $call->update(['outcome' => 'voicemail']);
         }
 
@@ -241,6 +271,31 @@ class VoiceController extends Controller
         ], fn ($value) => $value !== null));
 
         return response('', 204);
+    }
+
+    /**
+     * The after-hours message, then voicemail. With an emergency line, callers can press its key during or right after the message.
+     */
+    private function afterHoursPrompt(VoiceResponse $response, Organization $organization): void
+    {
+        if (! $organization->offersEmergencyLine()) {
+            $this->speak($response, $organization, 'after_hours', $organization->afterHoursText());
+            $response->redirect($this->url('voicemail', $organization));
+
+            return;
+        }
+
+        $gather = $response->gather([
+            'numDigits' => 1,
+            'timeout' => 5,
+            'action' => $this->url('after-hours-key', $organization),
+            'actionOnEmptyResult' => 'true',
+        ]);
+        $this->speak($gather, $organization, 'after_hours', $organization->afterHoursText());
+        $this->say($gather, $organization, $organization->emergencyPromptText());
+
+        // Telnyx moves on here when nothing is pressed (see redirectWhenNothingPressed).
+        $response->redirect($this->url('after-hours-key', $organization));
     }
 
     /**

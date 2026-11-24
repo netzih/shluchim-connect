@@ -38,6 +38,7 @@ class Organization extends Model
         'office_hours', 'caller_id_mode', 'voicemail_digit', 'ring_timeout', 'voicemail_max_seconds', 'tts_voice',
         'greeting', 'after_hours_message', 'shabbos_message', 'voicemail_prompt', 'whisper_message',
         'menu_reads_options', 'greeting_audio', 'after_hours_audio', 'shabbos_audio', 'voicemail_audio',
+        'emergency_enabled', 'emergency_digit', 'emergency_phone', 'emergency_prompt',
     ];
 
     /**
@@ -88,6 +89,8 @@ class Organization extends Model
         'menu_reads_options' => true,
         'ring_timeout' => 20,
         'voicemail_max_seconds' => 180,
+        'emergency_enabled' => false,
+        'emergency_digit' => 9,
     ];
 
     protected function casts(): array
@@ -108,6 +111,8 @@ class Organization extends Model
             'longitude' => 'float',
             'voicemail_digit' => 'integer',
             'menu_reads_options' => 'boolean',
+            'emergency_enabled' => 'boolean',
+            'emergency_digit' => 'integer',
         ];
     }
 
@@ -298,6 +303,19 @@ class Organization extends Model
         return $this->after_hours_message ?: "Thank you for calling {$this->name}. Our office is currently closed.";
     }
 
+    /**
+     * Whether after-hours callers are offered a key to ring the emergency number.
+     */
+    public function offersEmergencyLine(): bool
+    {
+        return $this->emergency_enabled && filled($this->emergency_phone);
+    }
+
+    public function emergencyPromptText(): string
+    {
+        return $this->emergency_prompt ?: "If this is an emergency, press {$this->emergency_digit}. Otherwise, stay on the line to leave a message.";
+    }
+
     public function shabbosText(): string
     {
         return $this->shabbos_message ?: "Thank you for calling {$this->name}. In honor of Shabbat and the holidays, we are not available. Please call back after Shabbat. Shabbat Shalom.";
@@ -314,8 +332,12 @@ class Organization extends Model
             : 'Please leave a message after the tone.';
     }
 
-    public function whisperText(): string
+    public function whisperText(bool $emergency = false): string
     {
+        if ($emergency) {
+            return "Emergency call for {$this->name}. Press 1 to accept.";
+        }
+
         return $this->whisper_message ?: "Call for {$this->name}. Press 1 to accept.";
     }
 }

@@ -20,6 +20,7 @@ Route::prefix('{provider}/{organization}/voice')
     ->group(function () {
         Route::post('incoming', 'incoming')->name('incoming');
         Route::post('menu', 'menu')->name('menu');
+        Route::post('after-hours-key', 'afterHoursKey')->name('after-hours-key');
         Route::post('whisper', 'whisper')->name('whisper');
         Route::post('whisper-accept', 'whisperAccept')->name('whisper-accept');
         Route::post('dial-done', 'dialDone')->name('dial-done');
