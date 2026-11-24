@@ -156,7 +156,7 @@ class DonationSettings extends Page
                     TextInput::make('phone_pay_connector')
                         ->label('Twilio Pay Connector name')
                         ->placeholder('Default')
-                        ->helperText('Optional. Lets callers enter a card by keypad. Install a Pay Connector for your processor in the Twilio Console (Voice > Pay Connectors), turn on PCI Mode under Voice > Settings, and enter the connector\'s unique name here.')
+                        ->helperText('Optional. Lets callers enter a card by keypad. In the Twilio Console, install a Pay Connector for your processor (Voice > Pay Connectors) and enter its unique name here. Twilio also requires PCI Mode (Voice > Settings): it is permanent and hides card details from all of this Twilio account\'s logs.')
                         ->visible($organization->telephony_provider === TwilioProvider::KEY),
                 ])
                 ->columns(2),
