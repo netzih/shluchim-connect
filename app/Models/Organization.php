@@ -35,7 +35,7 @@ class Organization extends Model
         'telnyx_api_key', 'telnyx_public_key', 'telnyx_number_id',
         'sms_active', 'sms_outbound_enabled', 'crm_driver', 'crm_url', 'crm_client_id', 'crm_api_key', 'crm_source_contact_id',
         'crm_do_not_text_field',
-        'office_hours', 'caller_id_mode', 'voicemail_digit', 'ring_timeout', 'voicemail_max_seconds', 'tts_voice',
+        'office_hours', 'caller_id_mode', 'voicemail_digit', 'ring_timeout', 'voicemail_max_seconds', 'transcribe_voicemails', 'tts_voice',
         'greeting', 'after_hours_message', 'shabbos_message', 'voicemail_prompt', 'whisper_message',
         'menu_reads_options', 'greeting_audio', 'after_hours_audio', 'shabbos_audio', 'voicemail_audio',
         'emergency_enabled', 'emergency_digit', 'emergency_phone', 'emergency_prompt',
@@ -89,6 +89,7 @@ class Organization extends Model
         'menu_reads_options' => true,
         'ring_timeout' => 20,
         'voicemail_max_seconds' => 180,
+        'transcribe_voicemails' => false,
         'emergency_enabled' => false,
         'emergency_digit' => 9,
     ];
@@ -111,6 +112,7 @@ class Organization extends Model
             'longitude' => 'float',
             'voicemail_digit' => 'integer',
             'menu_reads_options' => 'boolean',
+            'transcribe_voicemails' => 'boolean',
             'emergency_enabled' => 'boolean',
             'emergency_digit' => 'integer',
         ];

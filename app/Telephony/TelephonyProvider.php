@@ -110,4 +110,16 @@ interface TelephonyProvider
      * @return array<string, string>
      */
     public function recordAttributes(): array;
+
+    /**
+     * <Record> attributes that turn on the provider's transcription and send the text to $callbackUrl.
+     *
+     * @return array<string, string>
+     */
+    public function transcriptionAttributes(string $callbackUrl): array;
+
+    /**
+     * The longest recording the provider will transcribe, or null for no limit.
+     */
+    public function maxTranscribedSeconds(): ?int;
 }

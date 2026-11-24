@@ -26,6 +26,7 @@ class VoicemailsTable
                     ->state(fn (Voicemail $record): string => $record->mailboxName() ?? 'General')
                     ->badge()
                     ->color(fn (Voicemail $record): string => $record->emergency ? 'danger' : 'gray'),
+                TextColumn::make('transcript')->placeholder('—')->wrap()->limit(200)->searchable(),
                 TextColumn::make('duration')->label('Length')->formatStateUsing(fn (?int $state): string => $state ? gmdate('i:s', $state) : '—'),
                 TextColumn::make('recording')
                     ->label('Listen')

@@ -156,7 +156,8 @@ class SalesforceConnector implements CrmConnector
 
         return $this->createTask($contactId, $voicemail->created_at, [
             'Subject' => Str::limit("Voicemail{$who} (".gmdate('i:s', (int) $voicemail->duration).')', 250),
-            'Description' => "Voicemail left on {$this->organization->name}'s line{$who}. Listen in Shluchim Connect.",
+            'Description' => "Voicemail left on {$this->organization->name}'s line{$who}. Listen in Shluchim Connect."
+                .($voicemail->transcript ? "\n\nTranscript: “{$voicemail->transcript}”" : ''),
             'TaskSubtype' => 'Call',
             'CallType' => 'Inbound',
             'CallDurationInSeconds' => (int) $voicemail->duration,

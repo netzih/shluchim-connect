@@ -238,6 +238,22 @@ class SalesforceCrmTest extends TestCase
         $this->assertSame('Call', $task['TaskSubtype']);
         $this->assertSame('Inbound', $task['CallType']);
         $this->assertSame(75, $task['CallDurationInSeconds']);
+        $this->assertStringNotContainsString('Transcript', $task['Description']);
+    }
+
+    public function test_a_transcribed_voicemail_includes_its_words_in_the_task(): void
+    {
+        $this->fakeSalesforce([['Contact', '003000000000042AAA', 'Moshe Cohen']]);
+        $conversation = Conversation::factory()->for($this->organization)->create(['phone' => '+15105553121']);
+        $voicemail = Voicemail::create([
+            'organization_id' => $this->organization->id, 'conversation_id' => $conversation->id,
+            'recording_sid' => 'RE1', 'recording_url' => 'https://api.twilio.com/RE1', 'duration' => 12, 'from' => '+15105553121',
+            'transcript' => 'Can I bring my son to the Shabbos dinner?',
+        ]);
+
+        (new SyncVoicemailToCrm($voicemail))->handle(app(ContactMatcher::class));
+
+        $this->assertStringContainsString('Transcript: “Can I bring my son to the Shabbos dinner?”', $this->lastTaskCreated()['Description']);
     }
 
     public function test_an_outgoing_call_is_logged_as_an_outbound_call_task_assigned_to_the_chosen_user(): void

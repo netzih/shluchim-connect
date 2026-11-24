@@ -62,6 +62,7 @@ export default function Voicemails() {
                                 </>
                             )}
                         </p>
+                        {v.transcript && <p className="mb-2 text-sm text-slate-700">“{v.transcript}”</p>}
                         <audio controls preload="none" src={v.audio_url} className="h-9 w-full" />
                     </li>
                 ))}

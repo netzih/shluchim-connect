@@ -149,7 +149,8 @@ class CiviCrmConnector implements CrmConnector
         return $this->createActivity(
             type: 'Phone Call',
             subject: "Voicemail{$who} (".gmdate('i:s', (int) $voicemail->duration).')',
-            details: e("Voicemail left on {$this->organization->name}'s line{$who}. Listen in Shluchim Connect."),
+            details: e("Voicemail left on {$this->organization->name}'s line{$who}. Listen in Shluchim Connect.")
+                .($voicemail->transcript ? '<p>Transcript: “'.e($voicemail->transcript).'”</p>' : ''),
             contactId: $contactId,
             inbound: true,
             occurredAt: $voicemail->created_at,

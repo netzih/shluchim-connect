@@ -321,6 +321,12 @@ class EditOrganization extends EditTenantProfile
                     TextInput::make('voicemail_max_seconds')
                         ->label('Longest voicemail (seconds)')
                         ->numeric()->minValue(30)->maxValue(600)->required(),
+                    Toggle::make('transcribe_voicemails')
+                        ->label('Transcribe voicemails')
+                        ->helperText(fn (Get $get): string => $get('telephony_provider') === TelnyxProvider::KEY
+                            ? 'Shows the words of each message in alerts, the inbox and the CRM. Telnyx bills transcription per minute on your Telnyx account.'
+                            : 'Shows the words of each message in alerts, the inbox and the CRM. Twilio bills about 5¢ a minute on your Twilio account, and only transcribes English messages under two minutes.')
+                        ->columnSpanFull(),
                 ])
                 ->columns(2),
 

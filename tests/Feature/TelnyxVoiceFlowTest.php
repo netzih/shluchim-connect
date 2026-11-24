@@ -86,6 +86,15 @@ class TelnyxVoiceFlowTest extends TestCase
             ->assertSee("/telnyx/{$this->organization->uuid}/voice/whisper", false);
     }
 
+    public function test_voicemail_asks_telnyx_to_transcribe_when_turned_on(): void
+    {
+        $this->organization->update(['transcribe_voicemails' => true]);
+
+        $this->telnyxPost('voicemail')
+            ->assertSee('transcription="true"', false)
+            ->assertSee('transcriptionCallback="'.e(route('voice.transcription', ['provider' => 'telnyx', 'organization' => $this->organization])).'"', false);
+    }
+
     public function test_voicemail_records_one_channel(): void
     {
         $this->telnyxPost('voicemail')

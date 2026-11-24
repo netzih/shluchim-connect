@@ -24,6 +24,7 @@ class VoicemailResource extends JsonResource
             'mailbox' => $this->mailboxName(),
             'emergency' => $this->emergency,
             'duration' => $this->duration,
+            'transcript' => $this->transcript,
             'audio_url' => route('voicemails.audio', $this->resource),
             'heard' => $this->heard_at !== null,
             'logged_in_crm' => $this->crm_activity_id !== null,

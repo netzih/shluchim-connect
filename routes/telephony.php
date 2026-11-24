@@ -27,6 +27,7 @@ Route::prefix('{provider}/{organization}/voice')
         Route::post('voicemail', 'voicemail')->name('voicemail');
         Route::post('voicemail-done', 'voicemailDone')->name('voicemail-done');
         Route::post('recording', 'recording')->name('recording');
+        Route::post('transcription', 'transcription')->name('transcription');
         Route::post('status', 'status')->name('status');
     });
 

@@ -219,6 +219,19 @@ class TelnyxProvider implements TelephonyProvider
     }
 
     /**
+     * Telnyx posts the same fields as Twilio (TranscriptionText, TranscriptionStatus, RecordingSid) as a form.
+     */
+    public function transcriptionAttributes(string $callbackUrl): array
+    {
+        return ['transcription' => 'true', 'transcriptionCallback' => $callbackUrl];
+    }
+
+    public function maxTranscribedSeconds(): ?int
+    {
+        return null;
+    }
+
+    /**
      * Creates, once per organization, the outbound voice profile (US and Canada only, like PhoneNumber::isCallable)
      * and the TeXML application that runs the phone menu and places outgoing calls.
      */

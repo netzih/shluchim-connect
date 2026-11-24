@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendPushAlert;
+use App\Jobs\SyncVoicemailToCrm;
 use App\Models\Call;
 use App\Models\Extension;
 use App\Models\Organization;
 use App\Models\Voicemail;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 use Twilio\Security\RequestValidator;
@@ -350,5 +354,71 @@ class VoiceFlowTest extends TestCase
         $this->twilioPost('recording', ['RecordingSid' => 'RE2', 'RecordingUrl' => 'https://x', 'RecordingDuration' => '1'])->assertNoContent();
 
         $this->assertSame(0, Voicemail::count());
+    }
+
+    public function test_voicemail_asks_twilio_to_transcribe_when_turned_on(): void
+    {
+        $this->organization->update(['transcribe_voicemails' => true]);
+
+        $this->twilioPost('voicemail')
+            ->assertSee('transcribe="true"', false)
+            ->assertSee('transcribeCallback="'.e(route('voice.transcription', ['provider' => 'twilio', 'organization' => $this->organization])).'"', false);
+    }
+
+    public function test_a_transcript_is_saved_and_the_alert_is_updated_with_it(): void
+    {
+        Bus::fake([SendPushAlert::class]);
+        $voicemail = $this->recordVoicemail('RE5', duration: 20);
+
+        $this->twilioPost('transcription', ['RecordingSid' => 'RE5', 'TranscriptionStatus' => 'completed', 'TranscriptionText' => 'Please call me back about the bris.'])
+            ->assertNoContent();
+
+        $this->assertSame('Please call me back about the bris.', $voicemail->fresh()->transcript);
+        Bus::assertDispatchedAfterResponse(SendPushAlert::class, fn (SendPushAlert $alert): bool => str_contains($alert->alert['body'], 'about the bris')
+            && $alert->alert['tag'] === "voicemail-{$voicemail->id}");
+    }
+
+    public function test_a_transcript_that_arrives_before_the_recording_is_kept(): void
+    {
+        $this->twilioPost('transcription', ['RecordingSid' => 'RE6', 'TranscriptionStatus' => 'completed', 'TranscriptionText' => 'Mazel tov!'])
+            ->assertNoContent();
+
+        $this->assertSame('Mazel tov!', $this->recordVoicemail('RE6', duration: 5)->transcript);
+    }
+
+    public function test_failed_transcriptions_are_ignored(): void
+    {
+        $voicemail = $this->recordVoicemail('RE7', duration: 5);
+
+        $this->twilioPost('transcription', ['RecordingSid' => 'RE7', 'TranscriptionStatus' => 'failed', 'TranscriptionText' => ''])
+            ->assertNoContent();
+
+        $this->assertNull($voicemail->fresh()->transcript);
+    }
+
+    public function test_the_crm_note_waits_for_the_transcript_only_when_transcription_is_on(): void
+    {
+        Queue::fake([SyncVoicemailToCrm::class]);
+        $this->organization->update(['transcribe_voicemails' => true]);
+
+        $this->recordVoicemail('RE10', duration: 30);
+        $this->recordVoicemail('RE11', duration: 150); // too long for Twilio to transcribe
+
+        Queue::assertPushed(SyncVoicemailToCrm::class, fn (SyncVoicemailToCrm $job): bool => $job->voicemail->recording_sid === 'RE10' && $job->delay !== null);
+        Queue::assertPushed(SyncVoicemailToCrm::class, fn (SyncVoicemailToCrm $job): bool => $job->voicemail->recording_sid === 'RE11' && $job->delay === null);
+    }
+
+    private function recordVoicemail(string $recordingSid, int $duration): Voicemail
+    {
+        Call::firstOrCreate(['organization_id' => $this->organization->id, 'call_sid' => 'CA123'], ['from' => '+14155550123']);
+
+        $this->twilioPost('recording', [
+            'RecordingSid' => $recordingSid,
+            'RecordingUrl' => "https://api.twilio.com/rec/{$recordingSid}",
+            'RecordingDuration' => (string) $duration,
+            'RecordingStatus' => 'completed',
+        ])->assertNoContent();
+
+        return Voicemail::where('recording_sid', $recordingSid)->sole();
     }
 }

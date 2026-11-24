@@ -17,6 +17,7 @@ use App\Support\PhoneNumber;
 use App\Telephony\TelnyxProvider;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Twilio\TwiML\VoiceResponse;
 
 /**
@@ -211,6 +212,7 @@ class VoiceController extends Controller
             'recordingStatusCallback' => $this->url('recording', $organization, array_filter(['extension' => $extension?->id])),
             'recordingStatusCallbackEvent' => 'completed',
             ...$organization->telephony()->recordAttributes(),
+            ...($organization->transcribe_voicemails ? $organization->telephony()->transcriptionAttributes($this->url('transcription', $organization)) : []),
         ]);
         $this->say($response, $organization, 'We did not receive a message. Goodbye.');
         $response->hangup();
@@ -247,6 +249,7 @@ class VoiceController extends Controller
                     'emergency' => $call?->outcome === 'emergency',
                     'recording_url' => $request->input('RecordingUrl'),
                     'duration' => $duration,
+                    'transcript' => Cache::pull(self::transcriptCacheKey($organization, (string) $request->input('RecordingSid'))),
                     'from' => $call?->from,
                     'conversation_id' => $conversation?->id,
                 ],
@@ -254,7 +257,9 @@ class VoiceController extends Controller
 
             if ($voicemail->wasRecentlyCreated && $conversation) {
                 $conversation->recordInbound(($voicemail->emergency ? '🚨 Emergency voicemail' : '🎙 Voicemail').' ('.gmdate('i:s', $duration).')');
-                SyncVoicemailToCrm::dispatch($voicemail);
+
+                // Give the transcript time to arrive so the CRM note includes it.
+                SyncVoicemailToCrm::dispatch($voicemail)->delay($this->awaitsTranscript($organization, $voicemail) ? now()->addMinutes(2) : null);
             }
 
             if ($voicemail->wasRecentlyCreated) {
@@ -270,6 +275,37 @@ class VoiceController extends Controller
         return response('', 204);
     }
 
+    /**
+     * The provider posts the voicemail's text here when transcription is on. It usually arrives after the recording
+     * callback; when it comes first, the text waits in the cache for recording() to pick up.
+     */
+    public function transcription(Request $request, Organization $organization): Response
+    {
+        $text = trim((string) $request->input('TranscriptionText'));
+        $recordingSid = (string) $request->input('RecordingSid');
+
+        if ($request->input('TranscriptionStatus') !== 'completed' || $text === '' || $recordingSid === '') {
+            return response('', 204);
+        }
+
+        $voicemail = $organization->voicemails()->where('recording_sid', $recordingSid)->first();
+
+        if (! $voicemail) {
+            Cache::put(self::transcriptCacheKey($organization, $recordingSid), $text, now()->addHour());
+
+            return response('', 204);
+        }
+
+        if ($voicemail->transcript === null) {
+            $voicemail->update(['transcript' => $text]);
+
+            // Same tag as the first alert, so the notification on the phone is replaced with one that shows the words.
+            dispatch(SendPushAlert::forVoicemail($voicemail))->afterResponse();
+        }
+
+        return response('', 204);
+    }
+
     public function status(Request $request, Organization $organization): Response
     {
         $organization->calls()->where('call_sid', $request->input('CallSid'))->update(array_filter([
@@ -278,6 +314,20 @@ class VoiceController extends Controller
         ], fn ($value) => $value !== null));
 
         return response('', 204);
+    }
+
+    private static function transcriptCacheKey(Organization $organization, string $recordingSid): string
+    {
+        return "voicemail-transcript:{$organization->id}:{$recordingSid}";
+    }
+
+    private function awaitsTranscript(Organization $organization, Voicemail $voicemail): bool
+    {
+        $limit = $organization->telephony()->maxTranscribedSeconds();
+
+        return $organization->transcribe_voicemails
+            && $voicemail->transcript === null
+            && ($limit === null || $voicemail->duration <= $limit);
     }
 
     /**

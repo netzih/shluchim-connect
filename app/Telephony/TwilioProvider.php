@@ -236,4 +236,20 @@ class TwilioProvider implements TelephonyProvider
     {
         return [];
     }
+
+    /**
+     * Twilio's <Record> transcription: American English only, billed per minute on the organization's Twilio account.
+     */
+    public function transcriptionAttributes(string $callbackUrl): array
+    {
+        return ['transcribe' => 'true', 'transcribeCallback' => $callbackUrl];
+    }
+
+    /**
+     * Twilio skips transcribing recordings of two minutes or more.
+     */
+    public function maxTranscribedSeconds(): ?int
+    {
+        return 119;
+    }
 }

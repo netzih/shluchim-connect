@@ -48,7 +48,8 @@ class SendPushAlert implements ShouldQueue
 
         return new self($organization->id, 'voicemails', [
             'title' => ($voicemail->emergency ? '🚨 Emergency voicemail' : 'Voicemail')." from {$caller}",
-            'body' => ($mailbox ? "For {$mailbox} · " : '').gmdate('i:s', (int) $voicemail->duration),
+            'body' => ($mailbox ? "For {$mailbox} · " : '').gmdate('i:s', (int) $voicemail->duration)
+                .($voicemail->transcript ? "\n“".Str::limit($voicemail->transcript, 140).'”' : ''),
             'url' => ($conversation ? "/app/c/{$conversation->id}" : '/app/voicemails')."?org={$organization->slug}",
             'tag' => "voicemail-{$voicemail->id}",
         ]);
