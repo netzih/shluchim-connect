@@ -52,6 +52,19 @@ class StripeGateway implements PaymentGateway
         }
     }
 
+    /**
+     * Apple Pay and Google Pay on the donate page need this site's domain registered on the organization's
+     * Stripe account. Registering an already registered domain is harmless.
+     */
+    public function registerWalletDomain(string $domain): void
+    {
+        $response = $this->http()->asForm()->post(self::API.'/payment_method_domains', ['domain_name' => $domain]);
+
+        if (! $response->successful() && $response->json('error.code') !== 'resource_already_exists') {
+            throw new RuntimeException($response->json('error.message') ?? 'Stripe did not register the domain.');
+        }
+    }
+
     public function browserConfig(): array
     {
         return [
@@ -109,8 +122,8 @@ class StripeGateway implements PaymentGateway
                 'reference' => $customer->json('id').':'.$token,
                 'brand' => $result->brand,
                 'last4' => $result->last4,
-                'exp_month' => $result->savedCard['exp_month'] ?? null,
-                'exp_year' => $result->savedCard['exp_year'] ?? null,
+                'exp_month' => $result->expMonth,
+                'exp_year' => $result->expYear,
             ],
         );
     }
@@ -173,7 +186,8 @@ class StripeGateway implements PaymentGateway
             chargeId: $response->json('id'),
             brand: isset($card['brand']) ? ucfirst($card['brand'] === 'amex' ? 'Amex' : $card['brand']) : null,
             last4: $card['last4'] ?? null,
-            savedCard: isset($card['exp_month']) ? ['exp_month' => str_pad((string) $card['exp_month'], 2, '0', STR_PAD_LEFT), 'exp_year' => (string) $card['exp_year']] : null,
+            expMonth: isset($card['exp_month']) ? str_pad((string) $card['exp_month'], 2, '0', STR_PAD_LEFT) : null,
+            expYear: isset($card['exp_year']) ? (string) $card['exp_year'] : null,
         );
     }
 

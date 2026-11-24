@@ -27,6 +27,8 @@ final readonly class ChargeResult
         public ?string $donorMessage = null,
         public ?string $gatewayMessage = null,
         public ?array $savedCard = null,
+        public ?string $expMonth = null,
+        public ?string $expYear = null,
     ) {}
 
     public function succeeded(): bool

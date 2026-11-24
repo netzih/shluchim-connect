@@ -131,9 +131,12 @@ class DonationFollowUpTest extends TestCase
         Filament::setTenant($this->organization);
         Filament::bootCurrentPanel();
 
-        Http::fake(['api.stripe.com/v1/balance' => Http::sequence()
-            ->push(['error' => ['message' => 'Invalid API Key provided']], 401)
-            ->push(['object' => 'balance'])]);
+        Http::fake([
+            'api.stripe.com/v1/balance' => Http::sequence()
+                ->push(['error' => ['message' => 'Invalid API Key provided']], 401)
+                ->push(['object' => 'balance']),
+            'api.stripe.com/v1/payment_method_domains' => Http::response(['id' => 'pmd_1', 'domain_name' => 'localhost']),
+        ]);
         Livewire::test(DonationSettings::class)
             ->fillForm(['donations_enabled' => true, 'payment_processor' => 'stripe', 'stripe_publishable_key' => 'pk_test_1', 'stripe_secret_key' => 'sk_test_bad', 'receipt_sender' => 'app'])
             ->call('save');
@@ -149,5 +152,7 @@ class DonationFollowUpTest extends TestCase
         $this->assertSame('sk_test_good', $organization->stripe_secret_key);
         $this->assertSame([18, 36, 100], $organization->donation_amounts);
         $this->assertSame('12-3456789', $organization->ein);
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/payment_method_domains')
+            && $request['domain_name'] === parse_url(config('app.url'), PHP_URL_HOST));
     }
 }

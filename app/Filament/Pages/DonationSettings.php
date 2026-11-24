@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\Donations\DonationResource;
 use App\Models\Organization;
 use App\Payments\PaymentManager;
+use App\Payments\StripeGateway;
 use App\Support\PhoneNumber;
 use App\Telephony\TwilioProvider;
 use Filament\Actions\Action;
@@ -211,6 +212,17 @@ class DonationSettings extends Page
         }
 
         $organization->update($data);
+
+        if ($credentialsChanged && ($gateway = PaymentManager::for($organization)) instanceof StripeGateway) {
+            try {
+                $gateway->registerWalletDomain((string) parse_url(config('app.url'), PHP_URL_HOST));
+            } catch (Throwable $exception) {
+                report($exception);
+                Notification::make()->warning()->title('Saved, but Stripe did not enable Apple Pay and Google Pay for this site.')->body($exception->getMessage())->send();
+
+                return;
+            }
+        }
 
         Notification::make()->success()->title('Donation settings saved.')->send();
     }

@@ -50,6 +50,13 @@
                 </details>
             </div>
 
+            <div id="wallet-section" class="hidden">
+                <div id="wallet-buttons"></div>
+                <div class="mt-4 flex items-center gap-3 text-xs text-slate-400">
+                    <span class="h-px flex-1 bg-slate-200"></span>or pay with a card<span class="h-px flex-1 bg-slate-200"></span>
+                </div>
+            </div>
+
             <div>
                 <span class="mb-1 block text-sm font-medium text-slate-700">Card</span>
                 <div id="card-fields" class="card-fields min-h-12 overflow-hidden rounded-xl border border-slate-300 bg-white px-3 py-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-200">

@@ -35,6 +35,7 @@ class GiveController extends Controller
                 'scriptUrl' => $gateway->browserConfig()['script_url'],
                 'action' => route('give.store', ['organization' => $organization->slug]),
                 'giveToken' => $conversation ? $request->query('d') : null,
+                'organizationName' => $organization->name,
             ],
             'amounts' => $organization->suggestedAmounts(),
             'presetAmount' => $amount >= 1 && $amount <= Donations::MAX_CENTS / 100 ? $amount : null,
@@ -55,6 +56,7 @@ class GiveController extends Controller
             'dedication' => ['nullable', 'string', 'max:200'],
             'token' => ['required', 'string', 'max:255'],
             'save_card' => ['boolean'],
+            'wallet' => ['boolean'],
             'd' => ['nullable', 'string', 'max:16'],
             'processor' => ['required', Rule::in([$organization->payment_processor])],
         ], [
@@ -70,7 +72,8 @@ class GiveController extends Controller
                 token: $validated['token'],
                 amountCents: (int) round($validated['amount'] * 100),
                 donor: ['name' => trim($validated['name']), 'email' => trim($validated['email']), 'phone' => $conversation?->phone],
-                saveCard: (bool) ($validated['save_card'] ?? false) && $conversation !== null,
+                // Apple Pay and Google Pay tokens are single-use: they can't be saved for later gifts.
+                saveCard: (bool) ($validated['save_card'] ?? false) && ! ($validated['wallet'] ?? false) && $conversation !== null,
                 dedication: filled($validated['dedication'] ?? null) ? trim($validated['dedication']) : null,
                 ip: $request->ip(),
             );
@@ -101,16 +104,16 @@ class GiveController extends Controller
         }
 
         $origin = parse_url($browser['script_url'], PHP_URL_SCHEME).'://'.parse_url($browser['script_url'], PHP_URL_HOST);
-        $stripe = $browser['processor'] === 'stripe' ? ' https://*.stripe.com https://*.stripe.network' : '';
+        $extraSources = $browser['processor'] === 'stripe' ? ' https://*.stripe.com https://*.stripe.network https://pay.google.com' : ' https://checkout-lite.payarc.net https://pay.google.com';
 
         $response->headers->set('Content-Security-Policy', implode('; ', [
             "default-src 'self'",
-            "script-src 'self' {$origin}{$stripe}",
+            "script-src 'self' {$origin}{$extraSources}",
             "style-src 'self' 'unsafe-inline' https://fonts.bunny.net",
             "font-src 'self' https://fonts.bunny.net",
-            "img-src 'self' data: {$origin}{$stripe}",
-            "frame-src {$origin}{$stripe}",
-            "connect-src 'self' {$origin}{$stripe}",
+            "img-src 'self' data: {$origin}{$extraSources}",
+            "frame-src {$origin}{$extraSources}",
+            "connect-src 'self' {$origin}{$extraSources}",
             "form-action 'self'",
             "frame-ancestors 'none'",
             "base-uri 'self'",

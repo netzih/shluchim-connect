@@ -66,7 +66,7 @@ class Donations
             Log::warning('Card payments paused after repeated declines', ['organization' => $organization->id]);
         }
 
-        if ($result->savedCard && $conversation && $result->succeeded()) {
+        if (isset($result->savedCard['reference']) && $conversation && $result->succeeded()) {
             $this->rememberCard($organization, $conversation, $gateway, $result, $donor);
         }
 

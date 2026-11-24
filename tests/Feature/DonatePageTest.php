@@ -117,6 +117,18 @@ class DonatePageTest extends TestCase
         $this->assertSame($conversation->id, Donation::sole()->conversation_id);
     }
 
+    public function test_apple_pay_and_google_pay_gifts_are_never_saved(): void
+    {
+        $this->stripeSucceeds();
+        $conversation = Conversation::factory()->for($this->organization)->create();
+        $token = str($conversation->giveUrl())->after('d=')->toString();
+
+        $this->give(['save_card' => true, 'wallet' => true, 'd' => $token])->assertOk();
+
+        $this->assertSame(0, SavedCard::count());
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/customers'));
+    }
+
     public function test_cards_are_not_saved_from_an_expired_link(): void
     {
         $this->stripeSucceeds();
