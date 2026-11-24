@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class Voicemail extends Model
 {
@@ -11,7 +12,17 @@ class Voicemail extends Model
 
     protected function casts(): array
     {
-        return ['heard_at' => 'datetime', 'emergency' => 'boolean'];
+        return ['heard_at' => 'datetime', 'emailed_at' => 'datetime', 'emergency' => 'boolean'];
+    }
+
+    /**
+     * The recording as MP3 bytes: the app's own copy when there is one (Telnyx), otherwise fetched from the provider (Twilio).
+     */
+    public function audioContent(): string
+    {
+        return $this->audio_path && Storage::disk('local')->exists($this->audio_path)
+            ? Storage::disk('local')->get($this->audio_path)
+            : $this->organization->telephony()->recordingAudio($this->recording_url);
     }
 
     /**

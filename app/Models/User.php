@@ -34,7 +34,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants
 
     public function organizations(): BelongsToMany
     {
-        return $this->belongsToMany(Organization::class)->withPivot('role')->withTimestamps();
+        return $this->belongsToMany(Organization::class)->withPivot('role', 'email_voicemails')->withTimestamps();
     }
 
     public function pushSubscriptions(): HasMany

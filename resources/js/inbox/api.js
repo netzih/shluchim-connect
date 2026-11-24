@@ -72,6 +72,7 @@ export const api = {
     chooseContact: (org, id, contactId) => request('POST', `/api/v1/organizations/${org}/conversations/${id}/contact`, { contact_id: contactId }),
     createContact: (org, id, person) => request('POST', `/api/v1/organizations/${org}/conversations/${id}/crm-contact`, person),
     voicemails: (org) => request('GET', `/api/v1/organizations/${org}/voicemails`),
+    setEmailAlerts: (org, choice) => request('PATCH', `/api/v1/organizations/${org}/email-alerts`, { email_voicemails: choice }),
     pushStatus: (endpoint) => request('GET', `/api/v1/push-subscription?${new URLSearchParams({ endpoint })}`),
     pushSave: (body) => request('PUT', '/api/v1/push-subscription', body),
     pushRemove: (endpoint) => request('DELETE', '/api/v1/push-subscription', { endpoint }),

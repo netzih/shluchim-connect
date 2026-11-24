@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\EmailVoicemailAlert;
 use App\Jobs\SendPushAlert;
 use App\Jobs\SyncVoicemailToCrm;
 use App\Models\Call;
@@ -420,5 +421,28 @@ class VoiceFlowTest extends TestCase
         ])->assertNoContent();
 
         return Voicemail::where('recording_sid', $recordingSid)->sole();
+    }
+
+    public function test_voicemail_emails_wait_for_the_transcript_except_emergencies(): void
+    {
+        Queue::fake([EmailVoicemailAlert::class]);
+        $this->organization->update(['transcribe_voicemails' => true]);
+
+        $this->recordVoicemail('RE20', duration: 30);
+        Call::where('call_sid', 'CA123')->update(['outcome' => 'emergency']);
+        $this->recordVoicemail('RE21', duration: 30);
+
+        Queue::assertPushed(EmailVoicemailAlert::class, fn (EmailVoicemailAlert $job): bool => $job->voicemail->recording_sid === 'RE20' && $job->delay !== null);
+        Queue::assertPushed(EmailVoicemailAlert::class, fn (EmailVoicemailAlert $job): bool => $job->voicemail->recording_sid === 'RE21' && $job->delay === null);
+    }
+
+    public function test_an_arriving_transcript_sends_the_voicemail_email(): void
+    {
+        Queue::fake([EmailVoicemailAlert::class]);
+        $this->recordVoicemail('RE22', duration: 30);
+
+        $this->twilioPost('transcription', ['RecordingSid' => 'RE22', 'TranscriptionStatus' => 'completed', 'TranscriptionText' => 'Hello']);
+
+        Queue::assertPushedTimes(EmailVoicemailAlert::class, 2);
     }
 }

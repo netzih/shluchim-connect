@@ -29,6 +29,60 @@ function Steps({ title, steps }) {
     );
 }
 
+const EMAIL_CHOICES = [
+    ['off', 'Off'],
+    ['emergency', 'Emergency voicemails only'],
+    ['all', 'Every voicemail'],
+];
+
+function EmailAlerts() {
+    const { me, refreshMe } = useInbox();
+    const [saving, setSaving] = useState(null);
+    const [error, setError] = useState('');
+
+    async function choose(slug, choice) {
+        setSaving(slug);
+        setError('');
+        try {
+            await api.setEmailAlerts(slug, choice);
+            await refreshMe();
+        } catch (e) {
+            setError(e.message || 'Could not save. Try again.');
+        } finally {
+            setSaving(null);
+        }
+    }
+
+    return (
+        <section className="space-y-2">
+            <h2 className="font-semibold">Email</h2>
+            <p className="text-sm text-slate-600">
+                Get voicemails by email at {me.email}, with the recording attached{me.organizations.length > 1 ? '. Choose for each organization.' : '.'}
+            </p>
+            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {me.organizations.map((o) => (
+                    <label key={o.slug} className="flex items-center justify-between gap-4 px-4 py-3">
+                        <span>{me.organizations.length > 1 ? o.name : 'Voicemail emails'}</span>
+                        <select
+                            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
+                            value={o.email_voicemails}
+                            onChange={(e) => choose(o.slug, e.target.value)}
+                            disabled={saving === o.slug}
+                        >
+                            {EMAIL_CHOICES.map(([value, label]) => (
+                                <option key={value} value={value}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                ))}
+            </div>
+        </section>
+    );
+}
+
 export default function Alerts() {
     const { me } = useInbox();
     const support = pushSupport();
@@ -157,6 +211,7 @@ export default function Alerts() {
                 </div>
             </header>
             <div className="flex-1 space-y-4 overflow-y-auto p-4">
+                <h2 className="font-semibold">This device</h2>
                 {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
                 {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                 {content}
@@ -170,6 +225,7 @@ export default function Alerts() {
                         ]}
                     />
                 )}
+                <EmailAlerts />
             </div>
         </div>
     );

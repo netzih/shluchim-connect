@@ -28,6 +28,7 @@ class MeController extends Controller
                 'slug' => $organization->slug,
                 'name' => $organization->name,
                 'role' => $organization->pivot->role,
+                'email_voicemails' => $organization->pivot->email_voicemails,
                 'number' => PhoneNumber::display($organization->phone_number),
                 'can_reply' => $organization->sms_outbound_enabled,
                 'unread' => (int) $organization->conversations()->where('status', 'open')->sum('unread_count'),

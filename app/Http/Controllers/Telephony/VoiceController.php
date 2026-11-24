@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Telephony;
 
 use App\Enums\LineStatus;
 use App\Http\Controllers\Controller;
+use App\Jobs\EmailVoicemailAlert;
 use App\Jobs\SendPushAlert;
 use App\Jobs\StoreVoicemailAudio;
 use App\Jobs\SyncVoicemailToCrm;
@@ -270,6 +271,9 @@ class VoiceController extends Controller
                 }
 
                 dispatch(SendPushAlert::forVoicemail($voicemail))->afterResponse();
+
+                // Emergencies go out right away; other messages wait briefly so the email can include the transcript.
+                EmailVoicemailAlert::dispatch($voicemail)->delay(! $voicemail->emergency && $this->awaitsTranscript($organization, $voicemail) ? now()->addMinutes(2) : null);
             }
         }
 
@@ -302,6 +306,7 @@ class VoiceController extends Controller
 
             // Same tag as the first alert, so the notification on the phone is replaced with one that shows the words.
             dispatch(SendPushAlert::forVoicemail($voicemail))->afterResponse();
+            EmailVoicemailAlert::dispatch($voicemail);
         }
 
         return response('', 204);

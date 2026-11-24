@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Voicemail;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Streams a voicemail recording to a signed-in member of its organization, so recording URLs never reach the browser.
@@ -17,9 +16,7 @@ class VoicemailAudioController extends Controller
     {
         abort_unless($request->user()?->canAccessTenant($voicemail->organization), 403);
 
-        $audio = $voicemail->audio_path && Storage::disk('local')->exists($voicemail->audio_path)
-            ? Storage::disk('local')->get($voicemail->audio_path)
-            : $voicemail->organization->telephony()->recordingAudio($voicemail->recording_url);
+        $audio = $voicemail->audioContent();
 
         if (! $voicemail->heard_at) {
             $voicemail->update(['heard_at' => now()]);

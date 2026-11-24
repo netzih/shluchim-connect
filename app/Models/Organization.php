@@ -224,7 +224,7 @@ class Organization extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withPivot('role', 'telnyx_credential_id', 'telnyx_sip_username')->withTimestamps();
+        return $this->belongsToMany(User::class)->withPivot('role', 'email_voicemails', 'telnyx_credential_id', 'telnyx_sip_username')->withTimestamps();
     }
 
     public function extensions(): HasMany
