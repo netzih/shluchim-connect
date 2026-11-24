@@ -240,6 +240,27 @@ function CallBubble({ item }) {
     );
 }
 
+const DONATION_RESULTS = {
+    succeeded: null,
+    declined: 'Declined',
+    unknown: 'Not confirmed. Check the processor before trying again',
+};
+
+function DonationEntry({ item }) {
+    const ok = item.status === 'succeeded';
+    const details = [item.source, item.card, ok && item.receipt_sent ? 'Receipt sent' : null].filter(Boolean).join(' · ');
+    return (
+        <div className={`mx-auto max-w-[90%] rounded-2xl border px-4 py-2 text-center text-sm ${ok ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}>
+            <p className="font-semibold">
+                {ok ? '💝' : '⚠️'} {ok ? 'Gave' : 'Tried to give'} {item.amount}
+                {!ok && <span className="font-normal"> · {DONATION_RESULTS[item.status] ?? item.status}</span>}
+            </p>
+            {details && <p className="text-xs text-slate-500">{details}</p>}
+            {item.dedication && <p className="text-xs italic text-slate-600">{item.dedication}</p>}
+        </div>
+    );
+}
+
 function MessageBubble({ item, org }) {
     const outbound = item.direction === 'outbound';
     const failed = ['failed', 'undelivered'].includes(item.status);
@@ -418,6 +439,8 @@ export default function Thread() {
                                     <VoicemailBubble item={item} />
                                 ) : item.type === 'call' ? (
                                     <CallBubble item={item} />
+                                ) : item.type === 'donation' ? (
+                                    <DonationEntry item={item} />
                                 ) : (
                                     <MessageBubble item={item} org={org} />
                                 )}

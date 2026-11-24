@@ -9,6 +9,7 @@ use App\Crm\CrmManager;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CallResource;
 use App\Http\Resources\ConversationResource;
+use App\Http\Resources\DonationResource;
 use App\Http\Resources\MessageResource;
 use App\Http\Resources\VoicemailResource;
 use App\Jobs\SyncCallToCrm;
@@ -60,10 +61,12 @@ class ConversationController extends Controller
         $voicemails = $conversation->voicemails()->with(['extension', 'conversation'])->latest()->limit(50)->get();
 
         $calls = $conversation->calls()->where('direction', 'outbound')->with('user')->latest()->limit(50)->get();
+        $donations = $conversation->donations()->whereIn('status', ['succeeded', 'declined', 'unknown'])->latest()->limit(50)->get();
 
         $timeline = collect(MessageResource::collection($messages)->resolve())
             ->concat(VoicemailResource::collection($voicemails)->resolve())
             ->concat(CallResource::collection($calls)->resolve())
+            ->concat(DonationResource::collection($donations)->resolve())
             ->sortBy('at')
             ->values();
 

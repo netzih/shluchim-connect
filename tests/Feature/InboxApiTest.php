@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\SyncMessageToCrm;
 use App\Jobs\SyncVoicemailToCrm;
 use App\Models\Conversation;
+use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\User;
@@ -101,6 +102,25 @@ class InboxApiTest extends TestCase
             ->assertJsonPath('conversation.name', 'Moshe Cohen')
             ->assertJsonPath('timeline.0.type', 'message')
             ->assertJsonPath('timeline.1.type', 'voicemail');
+    }
+
+    public function test_gifts_show_in_the_donors_conversation(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->travel(1)->minutes();
+        Donation::factory()->for($this->organization)->create([
+            'conversation_id' => $this->conversation->id, 'amount_cents' => 3600, 'source' => 'text', 'card_brand' => 'Visa', 'card_last4' => '4242', 'receipt_sent_at' => now(),
+        ]);
+        Donation::factory()->for($this->organization)->create(['conversation_id' => $this->conversation->id, 'status' => 'pending']);
+
+        $this->getJson($this->api('conversations.show', ['conversation' => $this->conversation->id]))
+            ->assertOk()
+            ->assertJsonCount(2, 'timeline')
+            ->assertJsonPath('timeline.1.type', 'donation')
+            ->assertJsonPath('timeline.1.amount', '$36')
+            ->assertJsonPath('timeline.1.source', 'Text')
+            ->assertJsonPath('timeline.1.card', 'Visa ending 4242')
+            ->assertJsonPath('timeline.1.receipt_sent', true);
     }
 
     public function test_replies_are_blocked_until_texting_is_enabled(): void
