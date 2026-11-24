@@ -46,7 +46,13 @@ export default function Voicemails() {
                             <span className="shrink-0 text-xs text-slate-400">{relativeTime(v.at)}</span>
                         </div>
                         <p className="mb-2 text-xs text-slate-500">
-                            {v.mailbox ? `For ${v.mailbox}` : 'General mailbox'} · {duration(v.duration)}
+                            {v.emergency ? (
+                                <span className="font-semibold text-red-600">🚨 Emergency mailbox</span>
+                            ) : v.mailbox ? (
+                                `For ${v.mailbox}`
+                            ) : (
+                                'General mailbox'
+                            )} · {duration(v.duration)}
                             {v.conversation_id && (
                                 <>
                                     {' · '}

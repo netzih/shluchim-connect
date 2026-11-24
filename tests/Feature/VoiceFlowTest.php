@@ -319,6 +319,32 @@ class VoiceFlowTest extends TestCase
         $this->assertDatabaseHas('voicemails', ['recording_sid' => 'RE1', 'extension_id' => $this->rabbi->id, 'from' => '+14155550123']);
     }
 
+    public function test_an_unanswered_emergency_leaves_a_message_in_the_emergency_mailbox(): void
+    {
+        $this->withEmergencyLine();
+        Call::create(['organization_id' => $this->organization->id, 'call_sid' => 'CA123', 'from' => '+14155550123', 'outcome' => 'emergency']);
+
+        $this->twilioPost('voicemail')->assertSee('we could not reach anyone right now');
+        $this->twilioPost('recording', ['RecordingSid' => 'RE9', 'RecordingUrl' => 'https://api.twilio.com/rec/RE9', 'RecordingDuration' => '8', 'RecordingStatus' => 'completed'])
+            ->assertNoContent();
+
+        $voicemail = Voicemail::sole();
+        $this->assertTrue($voicemail->emergency);
+        $this->assertSame('Emergency', $voicemail->mailboxName());
+    }
+
+    public function test_ordinary_voicemails_are_not_in_the_emergency_mailbox(): void
+    {
+        Call::create(['organization_id' => $this->organization->id, 'call_sid' => 'CA123', 'from' => '+14155550123', 'outcome' => 'after_hours']);
+
+        $this->twilioPost('voicemail')->assertDontSee('could not reach anyone');
+        $this->twilioPost('recording', ['RecordingSid' => 'RE8', 'RecordingUrl' => 'https://api.twilio.com/rec/RE8', 'RecordingDuration' => '8', 'RecordingStatus' => 'completed']);
+
+        $voicemail = Voicemail::sole();
+        $this->assertFalse($voicemail->emergency);
+        $this->assertNull($voicemail->mailboxName());
+    }
+
     public function test_very_short_recordings_are_ignored(): void
     {
         $this->twilioPost('recording', ['RecordingSid' => 'RE2', 'RecordingUrl' => 'https://x', 'RecordingDuration' => '1'])->assertNoContent();

@@ -316,6 +316,11 @@ class Organization extends Model
         return $this->emergency_prompt ?: "If this is an emergency, press {$this->emergency_digit}. Otherwise, stay on the line to leave a message.";
     }
 
+    public function emergencyVoicemailText(): string
+    {
+        return 'Sorry, we could not reach anyone right now. Please leave your name, your phone number, and a short message, and we will call you back as soon as possible.';
+    }
+
     public function shabbosText(): string
     {
         return $this->shabbos_message ?: "Thank you for calling {$this->name}. In honor of Shabbat and the holidays, we are not available. Please call back after Shabbat. Shabbat Shalom.";

@@ -144,7 +144,7 @@ class CiviCrmConnector implements CrmConnector
 
     public function logVoicemail(Voicemail $voicemail, string $contactId): string
     {
-        $who = $voicemail->extension?->name ? " for {$voicemail->extension->name}" : '';
+        $who = $voicemail->mailboxName() ? " for {$voicemail->mailboxName()}" : '';
 
         return $this->createActivity(
             type: 'Phone Call',

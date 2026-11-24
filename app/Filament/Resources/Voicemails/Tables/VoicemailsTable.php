@@ -21,7 +21,11 @@ class VoicemailsTable
             ->columns([
                 TextColumn::make('created_at')->label('When')->dateTime('M j, g:i a')->timezone(fn () => filament()->getTenant()?->timezone),
                 TextColumn::make('from')->label('From')->formatStateUsing(fn (?string $state): string => PhoneNumber::display($state))->searchable(),
-                TextColumn::make('extension.name')->label('Mailbox')->placeholder('General'),
+                TextColumn::make('mailbox')
+                    ->label('Mailbox')
+                    ->state(fn (Voicemail $record): string => $record->mailboxName() ?? 'General')
+                    ->badge()
+                    ->color(fn (Voicemail $record): string => $record->emergency ? 'danger' : 'gray'),
                 TextColumn::make('duration')->label('Length')->formatStateUsing(fn (?int $state): string => $state ? gmdate('i:s', $state) : '—'),
                 TextColumn::make('recording')
                     ->label('Listen')

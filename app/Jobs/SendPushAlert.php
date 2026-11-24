@@ -44,10 +44,10 @@ class SendPushAlert implements ShouldQueue
         $organization = $voicemail->organization;
         $conversation = $voicemail->conversation;
         $caller = $conversation?->contact_name ?: (PhoneNumber::toE164($voicemail->from) ? PhoneNumber::display($voicemail->from) : 'Unknown caller');
-        $mailbox = $voicemail->extension?->name;
+        $mailbox = $voicemail->mailboxName();
 
         return new self($organization->id, 'voicemails', [
-            'title' => "Voicemail from {$caller}",
+            'title' => ($voicemail->emergency ? '🚨 Emergency voicemail' : 'Voicemail')." from {$caller}",
             'body' => ($mailbox ? "For {$mailbox} · " : '').gmdate('i:s', (int) $voicemail->duration),
             'url' => ($conversation ? "/app/c/{$conversation->id}" : '/app/voicemails')."?org={$organization->slug}",
             'tag' => "voicemail-{$voicemail->id}",

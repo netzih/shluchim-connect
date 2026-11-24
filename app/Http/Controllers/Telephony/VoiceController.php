@@ -195,7 +195,13 @@ class VoiceController extends Controller
         }
 
         $response = new VoiceResponse;
-        $this->speak($response, $organization, 'voicemail', $organization->voicemailPromptText($extension));
+
+        if ($call->outcome === 'emergency') {
+            $this->say($response, $organization, $organization->emergencyVoicemailText());
+        } else {
+            $this->speak($response, $organization, 'voicemail', $organization->voicemailPromptText($extension));
+        }
+
         $response->record([
             'action' => $this->url('voicemail-done', $organization),
             'maxLength' => $organization->voicemail_max_seconds,
@@ -238,6 +244,7 @@ class VoiceController extends Controller
                     'organization_id' => $organization->id,
                     'call_id' => $call?->id,
                     'extension_id' => $this->extensionFromQuery($request, $organization)?->id,
+                    'emergency' => $call?->outcome === 'emergency',
                     'recording_url' => $request->input('RecordingUrl'),
                     'duration' => $duration,
                     'from' => $call?->from,
@@ -246,7 +253,7 @@ class VoiceController extends Controller
             );
 
             if ($voicemail->wasRecentlyCreated && $conversation) {
-                $conversation->recordInbound('🎙 Voicemail ('.gmdate('i:s', $duration).')');
+                $conversation->recordInbound(($voicemail->emergency ? '🚨 Emergency voicemail' : '🎙 Voicemail').' ('.gmdate('i:s', $duration).')');
                 SyncVoicemailToCrm::dispatch($voicemail);
             }
 

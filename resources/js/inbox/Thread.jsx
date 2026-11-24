@@ -206,7 +206,7 @@ function VoicemailBubble({ item }) {
     return (
         <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-slate-100 px-3 py-2">
             <p className="mb-1 text-xs font-medium text-slate-500">
-                🎙 Voicemail{item.mailbox ? ` for ${item.mailbox}` : ''} · {duration(item.duration)}
+                {item.emergency ? '🚨 Emergency voicemail' : `🎙 Voicemail${item.mailbox ? ` for ${item.mailbox}` : ''}`} · {duration(item.duration)}
             </p>
             <audio controls preload="none" src={item.audio_url} className="h-9 w-64 max-w-full" />
         </div>

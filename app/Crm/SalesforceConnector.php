@@ -152,7 +152,7 @@ class SalesforceConnector implements CrmConnector
 
     public function logVoicemail(Voicemail $voicemail, string $contactId): string
     {
-        $who = $voicemail->extension?->name ? " for {$voicemail->extension->name}" : '';
+        $who = $voicemail->mailboxName() ? " for {$voicemail->mailboxName()}" : '';
 
         return $this->createTask($contactId, $voicemail->created_at, [
             'Subject' => Str::limit("Voicemail{$who} (".gmdate('i:s', (int) $voicemail->duration).')', 250),
