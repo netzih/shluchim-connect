@@ -7,6 +7,7 @@
  */
 
 use App\Http\Controllers\Telephony\BrowserCallController;
+use App\Http\Controllers\Telephony\DonateCallController;
 use App\Http\Controllers\Telephony\OutboundCallController;
 use App\Http\Controllers\Telephony\RecordingController;
 use App\Http\Controllers\Telephony\VoiceController;
@@ -29,6 +30,17 @@ Route::prefix('{provider}/{organization}/voice')
         Route::post('recording', 'recording')->name('recording');
         Route::post('transcription', 'transcription')->name('transcription');
         Route::post('status', 'status')->name('status');
+    });
+
+Route::prefix('{provider}/{organization}/donate')
+    ->name('donate.')
+    ->controller(DonateCallController::class)
+    ->group(function () {
+        Route::post('start', 'start')->name('start');
+        Route::post('choice', 'choice')->name('choice');
+        Route::post('amount', 'amount')->name('amount');
+        Route::post('confirm', 'confirm')->name('confirm');
+        Route::post('paid', 'paid')->name('paid');
     });
 
 Route::prefix('{provider}/{organization}/outbound/{call}')

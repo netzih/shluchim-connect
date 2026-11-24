@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\FollowUpDonation;
+use App\Jobs\SendAutomatedText;
+use App\Models\Call;
+use App\Models\Donation;
+use App\Models\Organization;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+use Twilio\Security\RequestValidator;
+
+class DonateByPhoneTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Organization $organization;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Queue::fake();
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 11:00', 'America/Los_Angeles')); // Wednesday, office hours
+        $this->organization = Organization::factory()->create([
+            'name' => 'Chabad Test Center',
+            'sms_active' => true,
+            'sms_outbound_enabled' => true,
+            'donations_enabled' => true,
+            'payment_processor' => 'stripe',
+            'stripe_publishable_key' => 'pk_test_123',
+            'stripe_secret_key' => 'sk_test_456',
+            'donate_digit' => 5,
+            'phone_pay_connector' => 'Stripe_Connector',
+        ]);
+    }
+
+    /**
+     * @param  array<string, string>  $params
+     * @param  array<string, mixed>  $query
+     */
+    private function callStep(string $route, array $params = [], array $query = []): TestResponse
+    {
+        $url = route($route, ['provider' => 'twilio', 'organization' => $this->organization, ...$query]);
+        $params = ['CallSid' => 'CA123', 'From' => '+14155550123', 'To' => '+13415550100', ...$params];
+
+        return $this->post($url, $params, ['X-Twilio-Signature' => (new RequestValidator('test-auth-token'))->computeSignature($url, $params)]);
+    }
+
+    public function test_the_menu_offers_donations_and_the_key_opens_them(): void
+    {
+        $this->callStep('voice.incoming')->assertSee('To make a donation, press 5.');
+
+        $this->callStep('voice.menu', ['Digits' => '5'])
+            ->assertSee(route('donate.start', ['provider' => 'twilio', 'organization' => $this->organization]), false);
+
+        $this->callStep('donate.start')
+            ->assertSee('To receive a secure donation link by text message, press 1.')
+            ->assertSee('To give now with a credit card, press 2.');
+    }
+
+    public function test_the_donation_option_is_not_offered_when_donations_are_off(): void
+    {
+        $this->organization->update(['donations_enabled' => false]);
+
+        $this->callStep('voice.incoming')->assertDontSee('donation');
+    }
+
+    public function test_pressing_1_texts_the_caller_a_link(): void
+    {
+        $this->callStep('donate.choice', ['Digits' => '1'])
+            ->assertSee('We have sent a donation link to your phone.')
+            ->assertSee('<Hangup/>', false);
+
+        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->conversation->phone === '+14155550123'
+            && str_contains($job->body, '/give/'.$this->organization->slug.'?d='));
+    }
+
+    public function test_card_entry_needs_a_twilio_pay_connector(): void
+    {
+        $this->organization->update(['phone_pay_connector' => null]);
+
+        $this->callStep('donate.start')->assertDontSee('press 2');
+        $this->callStep('donate.choice', ['Digits' => '2'])->assertDontSee('<Pay', false);
+    }
+
+    public function test_the_caller_keys_an_amount_confirms_it_and_pays_through_the_connector(): void
+    {
+        $this->callStep('donate.choice', ['Digits' => '2'])->assertSee('Please enter the amount of your donation in whole dollars');
+        $this->callStep('donate.amount', ['Digits' => '36'])->assertSee('You entered 36 dollars.');
+        $this->callStep('donate.amount', ['Digits' => '0'])->assertSee('Sorry, that amount is not valid.');
+
+        $this->callStep('donate.confirm', ['Digits' => '1'], ['dollars' => 36])
+            ->assertSee('<Pay', false)
+            ->assertSee('paymentConnector="Stripe_Connector"', false)
+            ->assertSee('chargeAmount="36.00"', false);
+    }
+
+    public function test_a_successful_phone_payment_is_recorded_once_and_followed_up(): void
+    {
+        Call::create(['organization_id' => $this->organization->id, 'call_sid' => 'CA123', 'from' => '+14155550123']);
+        $params = ['Result' => 'success', 'PaymentConfirmationCode' => 'ch_99', 'PaymentCardType' => 'visa', 'PaymentCardNumber' => 'xxxxxxxxxxxx4242'];
+
+        $this->callStep('donate.paid', $params, ['dollars' => 36])->assertSee('Your donation of 36 dollars was received.');
+        $this->callStep('donate.paid', $params, ['dollars' => 36]);
+
+        $donation = Donation::sole();
+        $this->assertSame(3600, $donation->amount_cents);
+        $this->assertSame('phone', $donation->source);
+        $this->assertSame('4242', $donation->card_last4);
+        $this->assertSame('+14155550123', $donation->conversation->phone);
+        $this->assertSame('donation', Call::sole()->outcome);
+        Queue::assertPushedTimes(FollowUpDonation::class, 1);
+    }
+
+    public function test_a_failed_phone_payment_charges_nothing(): void
+    {
+        $this->callStep('donate.paid', ['Result' => 'too-many-failed-attempts'], ['dollars' => 36])
+            ->assertSee('your card was not charged');
+
+        $this->assertSame(0, Donation::count());
+    }
+}

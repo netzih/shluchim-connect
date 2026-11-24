@@ -106,7 +106,7 @@ class Donations
                 'conversation_id' => $conversation?->id,
                 'call_id' => $callId,
                 'source' => 'phone',
-                'processor' => $organization->payment_processor ?? 'stripe',
+                'processor' => 'twilio-pay:'.$organization->phone_pay_connector,
                 'amount_cents' => $amountCents,
                 'status' => 'succeeded',
                 'card_brand' => $brand,

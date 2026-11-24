@@ -15,6 +15,8 @@ use App\Support\PhoneNumber;
  */
 class InboundMessages
 {
+    public function __construct(private TextToGive $textToGive) {}
+
     /**
      * Carrier-standard opt-out and opt-in keywords. Both providers also reply to these and block sending after STOP.
      */
@@ -49,6 +51,7 @@ class InboundMessages
             $conversation->recordInbound($body !== '' ? $body : '📎 Attachment');
             SyncMessageToCrm::dispatch($message);
             dispatch(SendPushAlert::forMessage($message))->afterResponse();
+            $this->textToGive->handle($conversation->setRelation('organization', $organization), $body);
         }
 
         return $message;

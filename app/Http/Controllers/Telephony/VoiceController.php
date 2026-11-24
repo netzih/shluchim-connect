@@ -78,6 +78,12 @@ class VoiceController extends Controller
             return $this->twiml($response);
         }
 
+        if ($organization->donate_digit !== null && $digits === (string) $organization->donate_digit && $organization->takesDonations()) {
+            $response->redirect($organization->webhookUrl('donate.start'));
+
+            return $this->twiml($response);
+        }
+
         $extension = $organization->extensions()->where('enabled', true)->where('digit', (int) $digits)->first();
 
         if (! $extension) {
@@ -399,6 +405,10 @@ class VoiceController extends Controller
 
         foreach ($organization->extensions()->where('enabled', true)->get() as $extension) {
             $options[] = "To reach {$extension->name}, press {$extension->digit}.";
+        }
+
+        if ($organization->donate_digit !== null && $organization->takesDonations()) {
+            $options[] = "To make a donation, press {$organization->donate_digit}.";
         }
 
         $options[] = "To leave a message, press {$organization->voicemail_digit}.";
