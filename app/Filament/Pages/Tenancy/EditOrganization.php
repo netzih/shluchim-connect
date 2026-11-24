@@ -325,8 +325,8 @@ class EditOrganization extends EditTenantProfile
                         ->options(array_combine(range(0, 9), array_map('strval', range(0, 9))))
                         ->helperText('Callers press this to leave a message. Menu keys for people are set under Phone menu.')
                         ->required()
-                        ->notIn(fn (): array => $this->tenant->extensions()->pluck('digit')->all())
-                        ->validationMessages(['not_in' => 'That key is already used by someone in the phone menu.']),
+                        ->notIn(fn (): array => [...$this->tenant->extensions()->pluck('digit')->all(), ...($this->tenant->donate_digit !== null ? [$this->tenant->donate_digit] : [])])
+                        ->validationMessages(['not_in' => 'That key is already used in the phone menu.']),
                     TextInput::make('ring_timeout')
                         ->label('Ring for (seconds) before voicemail')
                         ->helperText('Keep this shorter than your cell carrier\'s voicemail pickup, usually about 25 seconds.')

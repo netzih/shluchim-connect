@@ -3,6 +3,7 @@
 namespace App\Crm;
 
 use App\Models\Call;
+use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\Voicemail;
@@ -207,6 +208,26 @@ class SalesforceConnector implements CrmConnector
     /**
      * @param  array<string, mixed>  $fields
      */
+    /**
+     * A completed Task, since Opportunities depend on how each org set up Salesforce (NPSP or not).
+     * Salesforce can't send receipts, so $sendReceipt is ignored.
+     */
+    public function logDonation(Donation $donation, string $contactId, bool $sendReceipt): string
+    {
+        $card = $donation->cardForDisplay();
+
+        return $this->createTask($contactId, $donation->created_at, [
+            'Subject' => Str::limit("Donation {$donation->amountForDisplay()}", 250),
+            'Description' => trim(implode("\n", array_filter([
+                "Gave {$donation->amountForDisplay()} to {$this->organization->name} by ".strtolower(Donation::SOURCES[$donation->source] ?? $donation->source).'.',
+                $card ? "Card: {$card}" : null,
+                $donation->dedication ? "Dedication: {$donation->dedication}" : null,
+                $donation->charge_id ? "Charge ID: {$donation->charge_id}" : null,
+            ]))),
+            'TaskSubtype' => 'Task',
+        ]);
+    }
+
     private function createTask(string $whoId, mixed $occurredAt, array $fields): string
     {
         $values = [

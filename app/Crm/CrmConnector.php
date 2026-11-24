@@ -3,6 +3,7 @@
 namespace App\Crm;
 
 use App\Models\Call;
+use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Voicemail;
 
@@ -43,6 +44,12 @@ interface CrmConnector
      * Logs an outgoing call on the contact and returns the CRM's activity ID.
      */
     public function logCall(Call $call, string $contactId): string;
+
+    /**
+     * Records a successful gift on the contact and returns the CRM's ID for it. With $sendReceipt, the CRM
+     * emails its own receipt (only CiviCRM can).
+     */
+    public function logDonation(Donation $donation, string $contactId, bool $sendReceipt): string;
 
     /**
      * Marks the contact as not wanting text messages.

@@ -7,3 +7,36 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Donate page: PayArc Hosted Fields as one card box (layout from netzih/payarcjs css/payarcjs.css). The
+   container (.card-fields) draws the border; PayArc's inputs inside the iframes are borderless. */
+.card-fields:has(.payarc-fields) {
+    padding: 0;
+}
+.card-fields .payarc-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card-fields .payarc-field {
+    display: block;
+    height: 46px;
+    min-width: 0;
+    overflow: hidden;
+}
+.card-fields .payarc-field-number {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--color-slate-200);
+}
+.card-fields .payarc-field-cvv,
+.card-fields .payarc-field-zip {
+    border-left: 1px solid var(--color-slate-200);
+}
+/* PayArc writes style="all: inherit" on each iframe; only !important outranks it. */
+.card-fields .payarc-field iframe {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+}

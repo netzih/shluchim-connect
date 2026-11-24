@@ -20,12 +20,12 @@ class ExtensionForm
                 Select::make('digit')
                     ->label('Menu key')
                     ->options(fn (): array => collect(range(0, 9))
-                        ->reject(fn (int $digit): bool => $digit === Filament::getTenant()?->voicemail_digit)
+                        ->reject(fn (int $digit): bool => in_array($digit, [Filament::getTenant()?->voicemail_digit, Filament::getTenant()?->donate_digit], true))
                         ->mapWithKeys(fn (int $digit): array => [$digit => (string) $digit])
                         ->all())
                     ->helperText(fn (): string => 'Callers press this key to reach this person. Key '.Filament::getTenant()?->voicemail_digit.' is voicemail; change that in Settings.')
                     ->required()
-                    ->notIn(fn (): array => [Filament::getTenant()?->voicemail_digit])
+                    ->notIn(fn (): array => array_filter([Filament::getTenant()?->voicemail_digit, Filament::getTenant()?->donate_digit], fn (?int $digit): bool => $digit !== null))
                     ->unique(
                         ignoreRecord: true,
                         modifyRuleUsing: fn (Unique $rule) => $rule->where('organization_id', Filament::getTenant()?->getKey()),

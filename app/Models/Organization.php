@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Payments\PaymentManager;
 use App\Telephony\TelephonyManager;
 use App\Telephony\TelephonyProvider;
 use App\Telephony\TelnyxProvider;
@@ -39,6 +40,9 @@ class Organization extends Model
         'greeting', 'after_hours_message', 'shabbos_message', 'voicemail_prompt', 'whisper_message',
         'menu_reads_options', 'greeting_audio', 'after_hours_audio', 'shabbos_audio', 'voicemail_audio',
         'emergency_enabled', 'emergency_digit', 'emergency_phone', 'emergency_prompt',
+        'donations_enabled', 'payment_processor', 'payarc_bearer_token', 'payarc_client_id', 'payarc_sandbox',
+        'stripe_secret_key', 'stripe_publishable_key', 'donation_amounts', 'donate_digit', 'phone_pay_connector',
+        'receipt_sender', 'legal_name', 'ein',
     ];
 
     /**
@@ -68,7 +72,7 @@ class Organization extends Model
      */
     public const TELNYX_RESOURCES = ['telnyx_texml_app_id', 'telnyx_outbound_profile_id', 'telnyx_messaging_profile_id', 'telnyx_credential_connection_id'];
 
-    protected $hidden = ['twilio_auth_token', 'twilio_api_key_secret', 'telnyx_api_key', 'crm_api_key', 'crm_saved'];
+    protected $hidden = ['twilio_auth_token', 'twilio_api_key_secret', 'telnyx_api_key', 'crm_api_key', 'crm_saved', 'payarc_bearer_token', 'stripe_secret_key'];
 
     /**
      * Mirrors the column defaults so new, unsaved-then-created models behave the same as loaded ones.
@@ -93,6 +97,9 @@ class Organization extends Model
         'transcribe_voicemails' => false,
         'emergency_enabled' => false,
         'emergency_digit' => 9,
+        'donations_enabled' => false,
+        'payarc_sandbox' => false,
+        'receipt_sender' => 'app',
     ];
 
     protected function casts(): array
@@ -117,6 +124,12 @@ class Organization extends Model
             'transcribe_voicemails' => 'boolean',
             'emergency_enabled' => 'boolean',
             'emergency_digit' => 'integer',
+            'donations_enabled' => 'boolean',
+            'payarc_bearer_token' => 'encrypted',
+            'payarc_sandbox' => 'boolean',
+            'stripe_secret_key' => 'encrypted',
+            'donation_amounts' => 'array',
+            'donate_digit' => 'integer',
         ];
     }
 
@@ -235,6 +248,42 @@ class Organization extends Model
     public function calls(): HasMany
     {
         return $this->hasMany(Call::class);
+    }
+
+    public function donations(): HasMany
+    {
+        return $this->hasMany(Donation::class);
+    }
+
+    public function savedCards(): HasMany
+    {
+        return $this->hasMany(SavedCard::class);
+    }
+
+    /**
+     * Suggested amounts on the donate page, in dollars.
+     *
+     * @return list<int>
+     */
+    public function suggestedAmounts(): array
+    {
+        return array_values(array_filter(array_map('intval', $this->donation_amounts ?: [18, 36, 72, 180, 360]), fn (int $amount): bool => $amount > 0));
+    }
+
+    /**
+     * Donations are offered once they are turned on and a processor is connected.
+     */
+    public function takesDonations(): bool
+    {
+        return $this->donations_enabled && PaymentManager::for($this) !== null;
+    }
+
+    /**
+     * Callers can key in a card only through a Twilio Pay Connector; Telnyx's connector would send raw card numbers to this app.
+     */
+    public function takesCardsByPhone(): bool
+    {
+        return $this->takesDonations() && filled($this->phone_pay_connector) && $this->telephony_provider === TwilioProvider::KEY;
     }
 
     public function voicemails(): HasMany

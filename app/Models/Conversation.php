@@ -15,6 +15,11 @@ class Conversation extends Model
 {
     use HasFactory;
 
+    /**
+     * How long a donate-page link keeps working.
+     */
+    public const GIVE_LINK_DAYS = 14;
+
     protected $fillable = [
         'organization_id', 'phone', 'contact_name', 'crm_contact_id', 'crm_match_status', 'crm_matched_at',
         'status', 'unread_count', 'last_activity_at', 'last_preview', 'opted_out_at',
@@ -31,6 +36,9 @@ class Conversation extends Model
             'crm_matched_at' => 'datetime',
             'last_activity_at' => 'datetime',
             'opted_out_at' => 'datetime',
+            'pending_gift_at' => 'datetime',
+            'give_token_at' => 'datetime',
+            'pending_gift_cents' => 'integer',
             'unread_count' => 'integer',
         ];
     }
@@ -79,6 +87,53 @@ class Conversation extends Model
             'last_activity_at' => now(),
             'last_preview' => Str::limit($preview, 120),
         ])->save();
+    }
+
+    /**
+     * The donate-page link for this donor. It ties the gift to this conversation; it shows nothing personal
+     * and is renewed after LINK_DAYS so an old, forwarded link can't save a card here.
+     */
+    public function giveUrl(?int $amountCents = null): string
+    {
+        if (! $this->give_token || $this->give_token_at?->lessThan(now()->subDays(self::GIVE_LINK_DAYS - 1))) {
+            $this->forceFill(['give_token' => Str::random(12), 'give_token_at' => now()])->save();
+        }
+
+        return route('give.show', array_filter([
+            'organization' => $this->organization->slug,
+            'd' => $this->give_token,
+            'amount' => $amountCents ? rtrim(rtrim(number_format($amountCents / 100, 2, '.', ''), '0'), '.') : null,
+        ]));
+    }
+
+    public static function forGiveToken(Organization $organization, ?string $token): ?self
+    {
+        if (! $token) {
+            return null;
+        }
+
+        return $organization->conversations()
+            ->where('give_token', $token)
+            ->where('give_token_at', '>=', now()->subDays(self::GIVE_LINK_DAYS))
+            ->first();
+    }
+
+    /**
+     * The card this donor saved with the organization's current processor, if any.
+     */
+    public function savedCardForCurrentProcessor(): ?SavedCard
+    {
+        return $this->savedCards()->where('processor', $this->organization->payment_processor)->first();
+    }
+
+    public function savedCards(): HasMany
+    {
+        return $this->hasMany(SavedCard::class);
+    }
+
+    public function donations(): HasMany
+    {
+        return $this->hasMany(Donation::class);
     }
 
     public function isOptedOut(): bool

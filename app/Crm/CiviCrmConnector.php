@@ -3,6 +3,7 @@
 namespace App\Crm;
 
 use App\Models\Call;
+use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\Voicemail;
@@ -188,6 +189,43 @@ class CiviCrmConnector implements CrmConnector
         ]);
     }
 
+    /**
+     * A Completed contribution. For CiviCRM receipts it is created Pending and completed through APIv3's
+     * completetransaction with is_email_receipt, the way CiviCRM's own payment processors send receipts.
+     */
+    public function logDonation(Donation $donation, string $contactId, bool $sendReceipt): string
+    {
+        $source = 'Shluchim Connect: '.strtolower(Donation::SOURCES[$donation->source] ?? $donation->source);
+
+        $created = $this->call('Contribution', 'create', ['values' => array_filter([
+            'contact_id' => (int) $contactId,
+            'financial_type_id:name' => 'Donation',
+            'total_amount' => number_format($donation->amount_cents / 100, 2, '.', ''),
+            'currency' => 'USD',
+            'receive_date' => $donation->created_at->copy()->setTimezone($this->organization->timezone)->format('Y-m-d H:i:s'),
+            'contribution_status_id:name' => $sendReceipt ? 'Pending' : 'Completed',
+            'payment_instrument_id:name' => 'Credit Card',
+            'trxn_id' => $sendReceipt ? null : $donation->charge_id,
+            'invoice_id' => $donation->reference,
+            'source' => Str::limit($source, 255, ''),
+            'contribution_note' => $donation->dedication,
+            'pan_truncation' => $donation->card_last4,
+        ], fn ($value): bool => $value !== null && $value !== '')]);
+
+        $id = (string) ($created[0]['id'] ?? throw new CrmException('CiviCRM did not return a contribution ID.'));
+
+        if ($sendReceipt) {
+            $this->callV3('Contribution', 'completetransaction', [
+                'id' => (int) $id,
+                'trxn_id' => $donation->charge_id,
+                'is_email_receipt' => 1,
+                'receive_date' => $donation->created_at->copy()->setTimezone($this->organization->timezone)->format('Y-m-d H:i:s'),
+            ]);
+        }
+
+        return $id;
+    }
+
     public function contactUrl(string $contactId): ?string
     {
         return rtrim((string) $this->organization->crm_url, '/').'/wp-admin/admin.php?page=CiviCRM&q=civicrm/contact/view&reset=1&cid='.urlencode($contactId);
@@ -238,6 +276,28 @@ class CiviCrmConnector implements CrmConnector
         }
 
         return $json['values'] ?? [];
+    }
+
+    /**
+     * APIv3 through the REST endpoint, for actions APIv4 lacks (completetransaction).
+     *
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private function callV3(string $entity, string $action, array $params): array
+    {
+        $response = $this->http()->asForm()->post(
+            rtrim((string) $this->organization->crm_url, '/').'/civicrm/ajax/rest',
+            ['entity' => $entity, 'action' => $action, 'json' => json_encode($params)],
+        );
+
+        $json = $response->json();
+
+        if ($response->failed() || ! is_array($json) || ! empty($json['is_error'])) {
+            throw new CrmException("CiviCRM {$entity}.{$action} failed: ".($json['error_message'] ?? "HTTP {$response->status()}"));
+        }
+
+        return $json;
     }
 
     private function http(): PendingRequest
