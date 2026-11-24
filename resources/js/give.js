@@ -3,7 +3,7 @@
  * Stripe Elements), and Apple Pay / Google Pay run in the processor's own sheet. Either way only a
  * single-use token is sent to this app.
  */
-import './vendor/payarc-hostedfields.js';
+import { csrfToken, mountCardFields, mountPayarc } from './card-fields.js';
 
 const form = document.getElementById('give-form');
 const config = JSON.parse(form.dataset.config);
@@ -14,9 +14,16 @@ const message = document.getElementById('form-message');
 const walletSection = document.getElementById('wallet-section');
 const walletButtons = document.getElementById('wallet-buttons');
 const choices = [...document.querySelectorAll('.amount-choice')];
+const frequencies = [...document.querySelectorAll('.frequency-choice')];
+const saveCard = document.getElementById('save-card');
 const amountListeners = [];
 
 let processor = null;
+let walletsAvailable = false;
+
+function monthly() {
+    return frequencies.find((choice) => choice.getAttribute('aria-pressed') === 'true')?.dataset.frequency === 'monthly';
+}
 
 function selectedAmount() {
     const typed = parseFloat(otherAmount.value);
@@ -31,7 +38,11 @@ function formatAmount(amount) {
 
 function refreshButton() {
     const amount = selectedAmount();
-    button.textContent = amount > 0 ? `Give ${formatAmount(amount)}` : 'Give';
+    button.textContent = amount > 0 ? `Give ${formatAmount(amount)}${monthly() ? ' monthly' : ''}` : 'Give';
+    document.getElementById('monthly-note').classList.toggle('hidden', !monthly());
+    // Apple Pay / Google Pay tokens can't be saved, so they're for one-time gifts; monthly gifts always save the card.
+    walletSection.classList.toggle('hidden', !walletsAvailable || monthly());
+    saveCard?.classList.toggle('hidden', monthly());
     button.disabled = !processor || amount < 1;
     amountListeners.forEach((listener) => listener(amount));
 }
@@ -83,20 +94,16 @@ choices.forEach((choice) =>
         refreshButton();
     }),
 );
+frequencies.forEach((choice) =>
+    choice.addEventListener('click', () => {
+        frequencies.forEach((other) => other.setAttribute('aria-pressed', String(other === choice)));
+        refreshButton();
+    }),
+);
 otherAmount.addEventListener('input', () => {
     if (otherAmount.value) choices.forEach((choice) => choice.setAttribute('aria-pressed', 'false'));
     refreshButton();
 });
-
-function loadScript(url) {
-    return new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = url;
-        script.onload = resolve;
-        script.onerror = () => reject(new Error('The secure card form could not be loaded.'));
-        document.head.appendChild(script);
-    });
-}
 
 async function send(token, details, { wallet = false } = {}) {
     const response = await fetch(config.action, {
@@ -104,12 +111,13 @@ async function send(token, details, { wallet = false } = {}) {
         headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            'X-CSRF-TOKEN': csrfToken(),
         },
         body: JSON.stringify({
             amount: selectedAmount(),
             ...details,
             save_card: wallet ? false : details.save_card,
+            frequency: wallet || !monthly() ? 'once' : 'monthly',
             wallet,
             token,
             d: config.giveToken,
@@ -144,17 +152,6 @@ function settle(result) {
     return false;
 }
 
-async function payarc() {
-    const handles = await window.PayarcHostedFields.mount({
-        clientId: config.publicKey,
-        scriptUrl: config.scriptUrl,
-        container: 'card-fields',
-        onFieldError: showCardError,
-    });
-
-    return { token: () => window.PayarcHostedFields.tokenize(handles) };
-}
-
 async function payarcWallets() {
     // Checked before PayArc's own click handler opens the wallet window.
     walletButtons.addEventListener(
@@ -183,34 +180,8 @@ async function payarcWallets() {
         onCancel: () => showMessage(''),
     });
 
-    if (row) walletSection.classList.remove('hidden');
-}
-
-async function stripe() {
-    await loadScript(config.scriptUrl);
-    const client = window.Stripe(config.publicKey);
-    const elements = client.elements();
-    const card = elements.create('card', {
-        hidePostalCode: false,
-        style: { base: { fontSize: '16px', color: '#0f172a', '::placeholder': { color: '#94a3b8' } } },
-    });
-    document.getElementById('card-fields').innerHTML = '';
-    card.mount('#card-fields');
-    card.on('change', (event) => showCardError(event.error ? event.error.message : ''));
-
-    stripeWallets(client, elements);
-
-    return {
-        async token(details) {
-            const { paymentMethod, error } = await client.createPaymentMethod({
-                type: 'card',
-                card,
-                billing_details: { name: details.name, email: details.email },
-            });
-            if (error) throw new Error(error.message);
-            return paymentMethod.id;
-        },
-    };
+    walletsAvailable = !!row;
+    refreshButton();
 }
 
 async function stripeWallets(client, elements) {
@@ -238,7 +209,8 @@ async function stripeWallets(client, elements) {
     });
 
     walletButton.mount(walletButtons);
-    walletSection.classList.remove('hidden');
+    walletsAvailable = true;
+    refreshButton();
 }
 
 async function submit(event) {
@@ -254,7 +226,7 @@ async function submit(event) {
         const token = await processor.token(details);
         if (settle(await send(token, details))) return;
         // PayArc tokens are single-use, so a declined card needs the fields mounted again.
-        if (config.processor === 'payarc') processor = await payarc();
+        if (config.processor === 'payarc') processor = await mountPayarc(config, showCardError);
     } catch (error) {
         showMessage(error.message || 'Something went wrong. Please try again.', 'error');
     }
@@ -264,10 +236,11 @@ async function submit(event) {
 
 form.addEventListener('submit', submit);
 
-(config.processor === 'stripe' ? stripe() : payarc())
+mountCardFields(config, showCardError)
     .then((ready) => {
         processor = ready;
         refreshButton();
-        if (config.processor === 'payarc') payarcWallets().catch(() => {});
+        const wallets = config.processor === 'stripe' ? stripeWallets(ready.client, ready.elements) : payarcWallets();
+        wallets.catch(() => {});
     })
     .catch((error) => showCardError(error.message || 'The secure card form could not be loaded.'));

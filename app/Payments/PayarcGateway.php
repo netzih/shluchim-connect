@@ -67,12 +67,7 @@ class PayarcGateway implements PaymentGateway
     public function saveAndCharge(string $token, int $amountCents, string $reference, array $donor, string $description): ChargeResult
     {
         try {
-            $saved = $this->client->saveCard($token, array_filter([
-                'email' => $donor['email'] ?? null,
-                'name' => $donor['name'] ?? null,
-                'phone' => isset($donor['phone']) ? preg_replace('/\D/', '', $donor['phone']) : null,
-                'description' => "Donor to {$this->organization->name}",
-            ]));
+            $saved = $this->client->saveCard($token, $this->customer($donor));
         } catch (AmbiguousGatewayException $exception) {
             return ChargeResult::unknown($exception->getMessage());
         } catch (GatewayException $exception) {
@@ -99,6 +94,27 @@ class PayarcGateway implements PaymentGateway
                 'exp_year' => $card['exp_year'],
             ],
         );
+    }
+
+    public function saveCard(string $token, string $reference, array $donor): ChargeResult
+    {
+        try {
+            $saved = $this->client->saveCard($token, $this->customer($donor));
+        } catch (AmbiguousGatewayException $exception) {
+            return ChargeResult::unknown($exception->getMessage());
+        } catch (GatewayException $exception) {
+            return $this->declined($exception->getResponseData() ?: ['error' => $exception->getMessage()]);
+        }
+
+        $card = $saved['card'];
+
+        return new ChargeResult(ChargeResult::SUCCEEDED, brand: $card['brand'], last4: $card['last4'], savedCard: [
+            'reference' => $saved['reference'],
+            'brand' => $card['brand'],
+            'last4' => $card['last4'],
+            'exp_month' => $card['exp_month'],
+            'exp_year' => $card['exp_year'],
+        ]);
     }
 
     public function chargeSavedCard(SavedCard $card, int $amountCents, string $reference, string $description): ChargeResult
@@ -154,6 +170,20 @@ class PayarcGateway implements PaymentGateway
             'phone' => $donor['phone'] ?? null,
             'metadata' => ['organization' => $this->organization->slug],
         ];
+    }
+
+    /**
+     * @param  array{name?: ?string, email?: ?string, phone?: ?string}  $donor
+     * @return array<string, string>
+     */
+    private function customer(array $donor): array
+    {
+        return array_filter([
+            'email' => $donor['email'] ?? null,
+            'name' => $donor['name'] ?? null,
+            'phone' => isset($donor['phone']) ? preg_replace('/\D/', '', $donor['phone']) : null,
+            'description' => "Donor to {$this->organization->name}",
+        ]);
     }
 
     private function portal(): string

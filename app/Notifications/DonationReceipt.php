@@ -50,6 +50,11 @@ class DonationReceipt extends Notification
         $message->line('**Receipt number:** '.strtoupper(substr(str_replace('-', '', $donation->reference), 0, 10)))
             ->line('No goods or services were provided in exchange for this contribution.');
 
+        if ($gift = $donation->recurringGift) {
+            $message->line('This is part of your monthly gift. The next one is on '.$gift->next_charge_on->format('F j, Y').'.')
+                ->action('Update your card or cancel', $gift->manageUrl());
+        }
+
         if ($organization->ein) {
             $message->line("{$legalName} is a tax-exempt organization under section 501(c)(3) of the Internal Revenue Code. EIN: {$organization->ein}. Please keep this receipt for your tax records.");
         }

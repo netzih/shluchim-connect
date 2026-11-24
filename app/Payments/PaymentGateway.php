@@ -39,4 +39,12 @@ interface PaymentGateway
     public function saveAndCharge(string $token, int $amountCents, string $reference, array $donor, string $description): ChargeResult;
 
     public function chargeSavedCard(SavedCard $card, int $amountCents, string $reference, string $description): ChargeResult;
+
+    /**
+     * Saves a card without charging it (a donor replacing the card on a monthly gift). The result has no
+     * charge; its savedCard is set when the card was saved.
+     *
+     * @param  array{name?: ?string, email?: ?string, phone?: ?string}  $donor
+     */
+    public function saveCard(string $token, string $reference, array $donor): ChargeResult;
 }

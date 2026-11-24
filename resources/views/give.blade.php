@@ -35,6 +35,16 @@
                 </div>
             </fieldset>
 
+            <div>
+                <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                    <button type="button" data-frequency="once" aria-pressed="true"
+                            class="frequency-choice rounded-lg px-3 py-2 text-sm font-medium text-slate-600 aria-pressed:bg-white aria-pressed:text-slate-900 aria-pressed:shadow-sm">One time</button>
+                    <button type="button" data-frequency="monthly" aria-pressed="false"
+                            class="frequency-choice rounded-lg px-3 py-2 text-sm font-medium text-slate-600 aria-pressed:bg-white aria-pressed:text-slate-900 aria-pressed:shadow-sm">Monthly</button>
+                </div>
+                <p id="monthly-note" class="mt-2 hidden text-xs text-slate-500">Charged today and on the same day each month. Change your card or cancel anytime with the link in your receipt.</p>
+            </div>
+
             <div class="grid gap-3">
                 <label class="block">
                     <span class="mb-1 block text-sm font-medium text-slate-700">Full name</span>
@@ -66,7 +76,7 @@
             </div>
 
             @if ($savePhoneEnding)
-                <label class="flex items-start gap-3 text-sm text-slate-700">
+                <label id="save-card" class="flex items-start gap-3 text-sm text-slate-700">
                     <input type="checkbox" name="save_card" class="mt-0.5 h-5 w-5 accent-blue-600">
                     <span>Save this card so I can give again by texting <strong>GIVE</strong> and an amount from my phone ending {{ $savePhoneEnding }}.</span>
                 </label>

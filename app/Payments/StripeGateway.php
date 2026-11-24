@@ -85,15 +85,7 @@ class StripeGateway implements PaymentGateway
     public function saveAndCharge(string $token, int $amountCents, string $reference, array $donor, string $description): ChargeResult
     {
         try {
-            $customer = $this->http()
-                ->withHeaders(['Idempotency-Key' => "{$reference}-customer"])
-                ->asForm()
-                ->post(self::API.'/customers', array_filter([
-                    'email' => $donor['email'] ?? null,
-                    'name' => $donor['name'] ?? null,
-                    'phone' => $donor['phone'] ?? null,
-                    'description' => "Donor to {$this->organization->name}",
-                ]));
+            $customer = $this->createCustomer($reference, $donor);
         } catch (ConnectionException $exception) {
             return ChargeResult::unknown($exception->getMessage());
         }
@@ -128,6 +120,53 @@ class StripeGateway implements PaymentGateway
         );
     }
 
+    /**
+     * A customer plus a confirmed SetupIntent, which attaches the card for off-session charges.
+     */
+    public function saveCard(string $token, string $reference, array $donor): ChargeResult
+    {
+        try {
+            $customer = $this->createCustomer($reference, $donor);
+
+            if (! $customer->successful()) {
+                return $this->failure($customer);
+            }
+
+            $setup = $this->http()
+                ->withHeaders(['Idempotency-Key' => "{$reference}-setup"])
+                ->asForm()
+                ->post(self::API.'/setup_intents', [
+                    'customer' => $customer->json('id'),
+                    'payment_method' => $token,
+                    'payment_method_types' => ['card'],
+                    'usage' => 'off_session',
+                    'confirm' => 'true',
+                    'expand' => ['payment_method'],
+                ]);
+        } catch (ConnectionException $exception) {
+            return ChargeResult::unknown($exception->getMessage());
+        }
+
+        if (! $setup->successful()) {
+            return $this->failure($setup);
+        }
+
+        if ($setup->json('status') !== 'succeeded') {
+            return new ChargeResult(ChargeResult::DECLINED, donorMessage: 'Your bank asked for extra verification that this form cannot do. Please try another card.', gatewayMessage: 'SetupIntent status '.$setup->json('status'));
+        }
+
+        $card = $setup->json('payment_method.card') ?? [];
+        $brand = isset($card['brand']) ? ($card['brand'] === 'amex' ? 'Amex' : ucfirst($card['brand'])) : null;
+
+        return new ChargeResult(ChargeResult::SUCCEEDED, brand: $brand, last4: $card['last4'] ?? null, savedCard: [
+            'reference' => $customer->json('id').':'.$token,
+            'brand' => $brand,
+            'last4' => $card['last4'] ?? null,
+            'exp_month' => isset($card['exp_month']) ? str_pad((string) $card['exp_month'], 2, '0', STR_PAD_LEFT) : null,
+            'exp_year' => isset($card['exp_year']) ? (string) $card['exp_year'] : null,
+        ]);
+    }
+
     public function chargeSavedCard(SavedCard $card, int $amountCents, string $reference, string $description): ChargeResult
     {
         [$customerId, $paymentMethodId] = explode(':', $card->reference, 2) + [1 => ''];
@@ -138,6 +177,22 @@ class StripeGateway implements PaymentGateway
             'off_session' => 'true',
             ...$this->intentFields($amountCents, $reference, $description),
         ]);
+    }
+
+    /**
+     * @param  array{name?: ?string, email?: ?string, phone?: ?string}  $donor
+     */
+    private function createCustomer(string $reference, array $donor): Response
+    {
+        return $this->http()
+            ->withHeaders(['Idempotency-Key' => "{$reference}-customer"])
+            ->asForm()
+            ->post(self::API.'/customers', array_filter([
+                'email' => $donor['email'] ?? null,
+                'name' => $donor['name'] ?? null,
+                'phone' => $donor['phone'] ?? null,
+                'description' => "Donor to {$this->organization->name}",
+            ]));
     }
 
     /**

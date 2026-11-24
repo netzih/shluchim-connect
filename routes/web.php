@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\GiveController;
 use App\Http\Controllers\InboxSessionController;
+use App\Http\Controllers\MonthlyGiftController;
 use App\Http\Controllers\VoicemailAudioController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,3 +18,6 @@ Route::get('/voicemails/{voicemail}/audio', VoicemailAudioController::class)
 
 Route::get('/give/{organization:slug}', [GiveController::class, 'show'])->name('give.show');
 Route::post('/give/{organization:slug}', [GiveController::class, 'store'])->middleware('throttle:10,1')->name('give.store');
+Route::get('/give/{organization:slug}/monthly/{token}', [MonthlyGiftController::class, 'show'])->name('give.monthly');
+Route::post('/give/{organization:slug}/monthly/{token}/card', [MonthlyGiftController::class, 'updateCard'])->middleware('throttle:6,1')->name('give.monthly.card');
+Route::post('/give/{organization:slug}/monthly/{token}/cancel', [MonthlyGiftController::class, 'cancel'])->middleware('throttle:6,1')->name('give.monthly.cancel');

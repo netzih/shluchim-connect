@@ -42,7 +42,7 @@ class GiveController extends Controller
             'savePhoneEnding' => $conversation && $organization->sms_active ? substr((string) $conversation->phone, -4) : null,
         ]);
 
-        return $this->withSecurityHeaders($response, $gateway->browserConfig());
+        return self::withSecurityHeaders($response, $gateway->browserConfig());
     }
 
     public function store(Request $request, Organization $organization, Donations $donations): JsonResponse
@@ -57,6 +57,7 @@ class GiveController extends Controller
             'token' => ['required', 'string', 'max:255'],
             'save_card' => ['boolean'],
             'wallet' => ['boolean'],
+            'frequency' => ['nullable', Rule::in(['once', 'monthly'])],
             'd' => ['nullable', 'string', 'max:16'],
             'processor' => ['required', Rule::in([$organization->payment_processor])],
         ], [
@@ -64,6 +65,11 @@ class GiveController extends Controller
         ]);
 
         $conversation = Conversation::forGiveToken($organization, $validated['d'] ?? null);
+        $monthly = ($validated['frequency'] ?? 'once') === 'monthly';
+
+        if ($monthly && ($validated['wallet'] ?? false)) {
+            return response()->json(['message' => 'Apple Pay and Google Pay can be used for one-time gifts. Please use a card for a monthly gift.'], 422);
+        }
 
         try {
             $donation = $donations->chargeToken(
@@ -76,6 +82,7 @@ class GiveController extends Controller
                 saveCard: (bool) ($validated['save_card'] ?? false) && ! ($validated['wallet'] ?? false) && $conversation !== null,
                 dedication: filled($validated['dedication'] ?? null) ? trim($validated['dedication']) : null,
                 ip: $request->ip(),
+                monthly: $monthly,
             );
         } catch (RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
@@ -84,7 +91,9 @@ class GiveController extends Controller
         return match ($donation->status) {
             'succeeded' => response()->json([
                 'status' => 'succeeded',
-                'message' => "Thank you! Your gift of {$donation->amountForDisplay()} to {$organization->name} went through.".($organization->receipt_sender === 'app' ? ' A receipt is on its way to your email.' : ''),
+                'message' => $monthly
+                    ? "Thank you! Your monthly gift of {$donation->amountForDisplay()} to {$organization->name} has started, and this month's went through. Your receipt has a link to change your card or cancel."
+                    : "Thank you! Your gift of {$donation->amountForDisplay()} to {$organization->name} went through.".($organization->receipt_sender === 'app' ? ' A receipt is on its way to your email.' : ''),
             ]),
             'unknown' => response()->json(['status' => 'unknown', 'message' => $donation->donorMessage], 202),
             default => response()->json(['status' => 'declined', 'message' => $donation->donorMessage ?? 'Your card was declined.'], 402),
@@ -97,7 +106,7 @@ class GiveController extends Controller
      *
      * @param  array{processor: string, public_key: string, script_url: string}  $browser
      */
-    private function withSecurityHeaders(Response $response, array $browser): Response
+    public static function withSecurityHeaders(Response $response, array $browser): Response
     {
         if (Vite::isRunningHot()) {
             return $response;

@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/inbox.css', 'resources/js/inbox/main.jsx', 'resources/js/give.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/inbox.css', 'resources/js/inbox/main.jsx', 'resources/js/give.js', 'resources/js/give-monthly.js'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

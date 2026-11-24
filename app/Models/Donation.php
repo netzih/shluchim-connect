@@ -17,10 +17,10 @@ class Donation extends Model
     /** @use HasFactory<DonationFactory> */
     use HasFactory;
 
-    public const SOURCES = ['web' => 'Donate page', 'text' => 'Text', 'phone' => 'Phone'];
+    public const SOURCES = ['web' => 'Donate page', 'text' => 'Text', 'phone' => 'Phone', 'monthly' => 'Monthly'];
 
     protected $fillable = [
-        'reference', 'organization_id', 'conversation_id', 'call_id', 'source', 'processor', 'amount_cents', 'status',
+        'reference', 'organization_id', 'conversation_id', 'call_id', 'recurring_gift_id', 'source', 'processor', 'amount_cents', 'status',
         'charge_id', 'card_brand', 'card_last4', 'donor_name', 'donor_email', 'donor_phone', 'dedication',
         'failure_message', 'receipt_sent_at', 'crm_activity_id',
     ];
@@ -62,6 +62,11 @@ class Donation extends Model
     public function call(): BelongsTo
     {
         return $this->belongsTo(Call::class);
+    }
+
+    public function recurringGift(): BelongsTo
+    {
+        return $this->belongsTo(RecurringGift::class);
     }
 
     public function succeeded(): bool

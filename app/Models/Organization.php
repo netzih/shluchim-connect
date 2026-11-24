@@ -255,6 +255,11 @@ class Organization extends Model
         return $this->hasMany(Donation::class);
     }
 
+    public function recurringGifts(): HasMany
+    {
+        return $this->hasMany(RecurringGift::class);
+    }
+
     public function savedCards(): HasMany
     {
         return $this->hasMany(SavedCard::class);
