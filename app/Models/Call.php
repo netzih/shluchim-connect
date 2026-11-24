@@ -14,7 +14,7 @@ class Call extends Model
      */
     public const OUTBOUND_REACHED = ['connected', 'no-answer', 'busy', 'failed', 'canceled'];
 
-    protected $fillable = ['organization_id', 'conversation_id', 'call_sid', 'direction', 'from', 'to', 'extension_id', 'user_id', 'status', 'outcome', 'accepted', 'duration', 'crm_activity_id'];
+    protected $fillable = ['organization_id', 'conversation_id', 'call_sid', 'direction', 'from', 'to', 'extension_id', 'user_id', 'status', 'outcome', 'texted_back_at', 'accepted', 'duration', 'crm_activity_id'];
 
     protected $attributes = [
         'direction' => 'inbound',
@@ -22,7 +22,7 @@ class Call extends Model
 
     protected function casts(): array
     {
-        return ['accepted' => 'boolean'];
+        return ['accepted' => 'boolean', 'texted_back_at' => 'datetime'];
     }
 
     public function conversation(): BelongsTo

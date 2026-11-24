@@ -12,7 +12,7 @@ class Message extends Model
 
     protected $fillable = [
         'organization_id', 'conversation_id', 'direction', 'body', 'media', 'provider_sid', 'status',
-        'error_code', 'sent_by_user_id', 'crm_activity_id', 'crm_synced_at',
+        'error_code', 'sent_by_user_id', 'automation', 'crm_activity_id', 'crm_synced_at',
     ];
 
     protected function casts(): array

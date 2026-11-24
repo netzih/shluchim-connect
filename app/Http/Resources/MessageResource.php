@@ -24,7 +24,7 @@ class MessageResource extends JsonResource
             ])->all(),
             'status' => $this->status,
             'error_code' => $this->error_code,
-            'sent_by' => $this->sentBy?->name,
+            'sent_by' => $this->sentBy?->name ?? ($this->automation ? 'Automatic text' : null),
             'logged_in_crm' => $this->crm_activity_id !== null,
             'at' => $this->created_at->toIso8601String(),
         ];

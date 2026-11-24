@@ -33,7 +33,7 @@ class Organization extends Model
         'candle_lighting_minutes', 'havdalah_minutes', 'shabbos_mode',
         'telephony_provider', 'twilio_account_sid', 'twilio_auth_token', 'phone_number', 'twilio_number_sid', 'voice_active',
         'telnyx_api_key', 'telnyx_public_key', 'telnyx_number_id',
-        'sms_active', 'sms_outbound_enabled', 'crm_driver', 'crm_url', 'crm_client_id', 'crm_api_key', 'crm_source_contact_id',
+        'sms_active', 'sms_outbound_enabled', 'missed_call_text_enabled', 'missed_call_text', 'crm_driver', 'crm_url', 'crm_client_id', 'crm_api_key', 'crm_source_contact_id',
         'crm_do_not_text_field',
         'office_hours', 'caller_id_mode', 'voicemail_digit', 'ring_timeout', 'voicemail_max_seconds', 'transcribe_voicemails', 'tts_voice',
         'greeting', 'after_hours_message', 'shabbos_message', 'voicemail_prompt', 'whisper_message',
@@ -84,6 +84,7 @@ class Organization extends Model
         'voice_active' => false,
         'sms_active' => false,
         'sms_outbound_enabled' => false,
+        'missed_call_text_enabled' => false,
         'caller_id_mode' => 'caller',
         'voicemail_digit' => 0,
         'menu_reads_options' => true,
@@ -104,6 +105,7 @@ class Organization extends Model
             'crm_saved' => 'encrypted:array',
             'sms_active' => 'boolean',
             'sms_outbound_enabled' => 'boolean',
+            'missed_call_text_enabled' => 'boolean',
             'office_hours' => 'array',
             'in_israel' => 'boolean',
             'shabbos_mode' => 'boolean',
@@ -321,6 +323,19 @@ class Organization extends Model
     public function emergencyVoicemailText(): string
     {
         return 'Sorry, we could not reach anyone right now. Please leave your name, your phone number, and a short message, and we will call you back as soon as possible.';
+    }
+
+    public function missedCallText(): string
+    {
+        return $this->missed_call_text ?: "Sorry we missed your call to {$this->name}! You can reply to this text and we'll get back to you. Reply STOP to opt out.";
+    }
+
+    /**
+     * Texting a caller back only works when texting is on and the provider allows sending from this number.
+     */
+    public function textsBackMissedCalls(): bool
+    {
+        return $this->missed_call_text_enabled && $this->sms_active && $this->sms_outbound_enabled;
     }
 
     public function shabbosText(): string

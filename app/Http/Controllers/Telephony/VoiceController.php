@@ -13,6 +13,7 @@ use App\Models\Extension;
 use App\Models\Organization;
 use App\Models\Voicemail;
 use App\Services\LineSchedule;
+use App\Services\MissedCallFollowUp;
 use App\Support\PhoneNumber;
 use App\Telephony\TelnyxProvider;
 use Illuminate\Http\Request;
@@ -306,12 +307,20 @@ class VoiceController extends Controller
         return response('', 204);
     }
 
-    public function status(Request $request, Organization $organization): Response
+    public function status(Request $request, Organization $organization, MissedCallFollowUp $followUp): Response
     {
         $organization->calls()->where('call_sid', $request->input('CallSid'))->update(array_filter([
             'status' => $request->input('CallStatus'),
             'duration' => $request->input('CallDuration'),
         ], fn ($value) => $value !== null));
+
+        if ($request->input('CallStatus') === 'completed') {
+            $call = $organization->calls()->where('call_sid', $request->input('CallSid'))->first();
+
+            if ($call) {
+                $followUp->handle($call->setRelation('organization', $organization));
+            }
+        }
 
         return response('', 204);
     }

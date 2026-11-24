@@ -116,7 +116,20 @@ class EditOrganization extends EditTenantProfile
                 ->schema([
                     Toggle::make('sms_outbound_enabled')
                         ->label('Allow replies from this number')
-                        ->helperText(fn (): string => 'Keep this off until '.$this->tenant->telephony()->name().' approves texting registration (A2P 10DLC) for this number. Incoming texts reach the inbox either way.'),
+                        ->helperText(fn (): string => 'Keep this off until '.$this->tenant->telephony()->name().' approves texting registration (A2P 10DLC) for this number. Incoming texts reach the inbox either way.')
+                        ->live(),
+                    Toggle::make('missed_call_text_enabled')
+                        ->label('Text callers back when nobody answers')
+                        ->helperText('Once a day at most per caller, US and Canadian cell numbers only. On Shabbos and Yom Tov the text waits until after havdalah.')
+                        ->disabled(fn (Get $get): bool => ! $get('sms_outbound_enabled'))
+                        ->live(),
+                    Textarea::make('missed_call_text')
+                        ->label('Text they receive')
+                        ->placeholder(fn (): string => (clone $this->tenant)->forceFill(['missed_call_text' => null])->missedCallText())
+                        ->helperText('Leave blank to use the message shown. Keep "Reply STOP to opt out" so carriers don\'t block it.')
+                        ->rows(2)
+                        ->maxLength(320)
+                        ->visible(fn (Get $get): bool => (bool) $get('missed_call_text_enabled')),
                 ]),
 
             Section::make('CRM')

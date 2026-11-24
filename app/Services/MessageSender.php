@@ -17,6 +17,22 @@ class MessageSender
 
     public function send(Conversation $conversation, string $body, User $sender): Message
     {
+        return $this->deliver($conversation, $body, ['sent_by_user_id' => $sender->id]);
+    }
+
+    /**
+     * A text nobody typed, labeled with what sent it (for example "missed_call").
+     */
+    public function sendAutomated(Conversation $conversation, string $body, string $automation): Message
+    {
+        return $this->deliver($conversation, $body, ['automation' => $automation]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function deliver(Conversation $conversation, string $body, array $attributes): Message
+    {
         $organization = $conversation->organization;
 
         if (! $organization->sms_outbound_enabled) {
@@ -35,7 +51,7 @@ class MessageSender
             'body' => $body,
             'provider_sid' => $sid,
             'status' => 'queued',
-            'sent_by_user_id' => $sender->id,
+            ...$attributes,
         ]);
 
         $conversation->recordOutbound($body);
