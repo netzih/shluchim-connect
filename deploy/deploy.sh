@@ -28,5 +28,6 @@ rsync -az --delete \
     --exclude='.php-version' --exclude='.php-ini' \
     ./ "$HOST:$DIR/"
 
-ssh "$HOST" "cd $DIR && $PHP artisan package:discover -q && $PHP artisan migrate --force -n && $PHP artisan filament:assets -q && ([ -L public/storage ] || $PHP artisan storage:link -q) && $PHP artisan optimize -q && $PHP artisan queue:restart -q && $PHP artisan reverb:restart -q"
+# The cached config is rebuilt by optimize; clear it first so a newly added package never boots against a stale copy.
+ssh "$HOST" "cd $DIR && rm -f bootstrap/cache/config.php && $PHP artisan package:discover -q && $PHP artisan migrate --force -n && $PHP artisan filament:assets -q && ([ -L public/storage ] || $PHP artisan storage:link -q) && $PHP artisan optimize -q && $PHP artisan queue:restart -q && $PHP artisan reverb:restart -q"
 echo "Deployed."
