@@ -157,7 +157,7 @@ class DonationSettings extends Page
                     TextInput::make('phone_pay_connector')
                         ->label('Twilio Pay Connector name')
                         ->placeholder('Default')
-                        ->helperText('Optional. Lets callers enter a card by keypad. In the Twilio Console, install a Pay Connector for your processor (Voice > Pay Connectors) and enter its unique name here. Twilio also requires PCI Mode (Voice > Settings): it is permanent and hides card details from all of this Twilio account\'s logs.')
+                        ->helperText('Optional. Lets callers enter a card by keypad. In the Twilio Console, install a Pay Connector (Voice > Pay Connectors) and enter its unique name here. It can be a different processor from the one above, such as Stripe\'s connector when you use PayArc: phone gifts are then paid out by Stripe (filter donations by source "Phone"). Twilio also requires PCI Mode (Voice > Settings): it is permanent and hides card details from all of this Twilio account\'s logs.')
                         ->visible($organization->telephony_provider === TwilioProvider::KEY),
                 ])
                 ->columns(2),
