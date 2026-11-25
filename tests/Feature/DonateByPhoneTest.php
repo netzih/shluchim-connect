@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Jobs\FollowUpDonation;
 use App\Jobs\SendAutomatedText;
+use App\Jobs\SyncDonationToCrm;
 use App\Models\Call;
 use App\Models\Donation;
 use App\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -115,6 +117,49 @@ class DonateByPhoneTest extends TestCase
         $this->assertSame('+14155550123', $donation->conversation->phone);
         $this->assertSame('donation', Call::sole()->outcome);
         Queue::assertPushedTimes(FollowUpDonation::class, 1);
+    }
+
+    /**
+     * PayArc has no Twilio Pay Connector yet. This runs a whole call as if it had one (a Generic Pay Connector
+     * named "PayArc_Connector"), to show the app needs nothing from PayArc's API: the connector charges the card.
+     */
+    public function test_a_payarc_organization_takes_a_card_by_phone_through_its_connector(): void
+    {
+        Http::preventStrayRequests();
+        $this->organization->update([
+            'payment_processor' => 'payarc',
+            'payarc_client_id' => 'client-123',
+            'payarc_bearer_token' => 'bearer-456',
+            'payarc_sandbox' => true,
+            'phone_pay_connector' => 'PayArc_Connector',
+        ]);
+        Call::create(['organization_id' => $this->organization->id, 'call_sid' => 'CA123', 'from' => '+14155550123']);
+
+        $this->callStep('donate.start')->assertSee('To give now with a credit card, press 2.');
+        $this->callStep('donate.choice', ['Digits' => '2'])->assertSee('Please enter the amount of your donation in whole dollars');
+        $this->callStep('donate.amount', ['Digits' => '18#'])->assertSee('You entered 18 dollars.');
+        $this->callStep('donate.confirm', ['Digits' => '1'], ['dollars' => 18])
+            ->assertSee('paymentConnector="PayArc_Connector"', false)
+            ->assertSee('chargeAmount="18.00"', false);
+
+        $this->callStep('donate.paid', [
+            'Result' => 'success',
+            'PaymentConfirmationCode' => 'payarc_ch_777',
+            'PaymentCardType' => 'mastercard',
+            'PaymentCardNumber' => 'xxxxxxxxxxxx4444',
+        ], ['dollars' => 18])->assertSee('Your donation of 18 dollars was received.');
+
+        $donation = Donation::sole();
+        $this->assertSame(1800, $donation->amount_cents);
+        $this->assertSame('payarc_ch_777', $donation->charge_id);
+        $this->assertSame('twilio-pay:PayArc_Connector', $donation->processor);
+        $this->assertSame('Mastercard', $donation->card_brand);
+        $this->assertSame('4444', $donation->card_last4);
+
+        (new FollowUpDonation($donation))->handle();
+
+        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->body === 'Thank you for your $18 gift to Chabad Test Center!');
+        Queue::assertPushed(SyncDonationToCrm::class);
     }
 
     public function test_a_failed_phone_payment_charges_nothing(): void
