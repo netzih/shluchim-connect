@@ -78,7 +78,7 @@ class VoiceController extends Controller
             return $this->twiml($response);
         }
 
-        if ($organization->donate_digit !== null && $digits === (string) $organization->donate_digit && $organization->takesDonations()) {
+        if ($digits === (string) $organization->donate_digit && $organization->offersDonationsByPhone()) {
             $response->redirect($organization->webhookUrl('donate.start'));
 
             return $this->twiml($response);
@@ -407,7 +407,7 @@ class VoiceController extends Controller
             $options[] = "To reach {$extension->name}, press {$extension->digit}.";
         }
 
-        if ($organization->donate_digit !== null && $organization->takesDonations()) {
+        if ($organization->offersDonationsByPhone()) {
             $options[] = "To make a donation, press {$organization->donate_digit}.";
         }
 

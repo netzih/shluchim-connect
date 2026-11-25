@@ -153,7 +153,7 @@ class DonationSettings extends Page
                             ->reject(fn (int $digit): bool => $digit === $organization->voicemail_digit || $organization->extensions()->where('digit', $digit)->exists())
                             ->mapWithKeys(fn (int $digit): array => [$digit => (string) $digit])
                             ->all())
-                        ->helperText('Callers hear "To make a donation, press …". They can get a link by text, or enter a card if card entry is set up below.'),
+                        ->helperText('Callers hear "To make a donation, press …". They can get a link by text (needs text replies turned on), or enter a card if card entry is set up below. With neither, the option stays out of the menu. If your greeting is recorded and the menu doesn\'t read the options, mention this key in your recording.'),
                     TextInput::make('phone_pay_connector')
                         ->label('Twilio Pay Connector name')
                         ->placeholder('Default')

@@ -284,6 +284,15 @@ class Organization extends Model
     }
 
     /**
+     * The phone menu offers donations only when a caller can do something there: get a link by text, or key in a card.
+     */
+    public function offersDonationsByPhone(): bool
+    {
+        return $this->donate_digit !== null && $this->takesDonations()
+            && (($this->sms_active && $this->sms_outbound_enabled) || $this->takesCardsByPhone());
+    }
+
+    /**
      * Callers can key in a card only through a Twilio Pay Connector; Telnyx's connector would send raw card numbers to this app.
      */
     public function takesCardsByPhone(): bool

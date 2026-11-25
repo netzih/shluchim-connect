@@ -72,6 +72,24 @@ class DonateByPhoneTest extends TestCase
         $this->callStep('voice.incoming')->assertDontSee('donation');
     }
 
+    public function test_the_donation_option_is_left_out_when_callers_could_neither_get_a_text_nor_enter_a_card(): void
+    {
+        $this->organization->update(['sms_outbound_enabled' => false, 'phone_pay_connector' => null]);
+
+        $this->callStep('voice.incoming')->assertDontSee('donation');
+        $this->callStep('voice.menu', ['Digits' => '5'])->assertSee('Sorry, that is not a valid option.');
+    }
+
+    public function test_a_caller_who_cannot_get_texts_and_has_no_card_option_is_sent_back_to_the_menu(): void
+    {
+        $this->organization->update(['phone_pay_connector' => null]);
+
+        $this->callStep('donate.start', ['From' => 'anonymous'])
+            ->assertSee('Sorry, we cannot take a donation on this call.')
+            ->assertSee(route('voice.menu', ['provider' => 'twilio', 'organization' => $this->organization]), false)
+            ->assertDontSee('<Gather', false);
+    }
+
     public function test_pressing_1_texts_the_caller_a_link(): void
     {
         $this->callStep('donate.choice', ['Digits' => '1'])

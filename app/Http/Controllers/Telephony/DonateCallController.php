@@ -31,13 +31,7 @@ class DonateCallController extends Controller
             return $this->twiml($response);
         }
 
-        $gather = $response->gather([
-            'numDigits' => 1,
-            'timeout' => 6,
-            'action' => $this->url('choice', $organization),
-            'actionOnEmptyResult' => 'true',
-        ]);
-        $options = ["Thank you for supporting {$organization->name}."];
+        $options = [];
 
         if ($this->canText($request, $organization)) {
             $options[] = 'To receive a secure donation link by text message, press 1.';
@@ -47,7 +41,21 @@ class DonateCallController extends Controller
             $options[] = 'To give now with a credit card, press 2.';
         }
 
-        $this->say($gather, $organization, implode(' ', $options));
+        // E.g. no card entry, and this caller's number can't get texts: say so and go back to the menu.
+        if ($options === []) {
+            $this->say($response, $organization, 'Sorry, we cannot take a donation on this call.');
+            $response->redirect($organization->webhookUrl('voice.menu'));
+
+            return $this->twiml($response);
+        }
+
+        $gather = $response->gather([
+            'numDigits' => 1,
+            'timeout' => 6,
+            'action' => $this->url('choice', $organization),
+            'actionOnEmptyResult' => 'true',
+        ]);
+        $this->say($gather, $organization, "Thank you for supporting {$organization->name}. ".implode(' ', $options));
         $response->redirect($this->url('choice', $organization));
 
         return $this->twiml($response);
