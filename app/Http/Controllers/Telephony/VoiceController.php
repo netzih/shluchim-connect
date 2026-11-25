@@ -115,13 +115,20 @@ class VoiceController extends Controller
     }
 
     /**
-     * After hours: the emergency key rings the emergency number; anything else (or nothing) goes to voicemail.
+     * After hours: the donation key opens the donation menu, the emergency key rings the emergency number, and anything else (or nothing) goes to voicemail.
      */
     public function afterHoursKey(Request $request, Organization $organization): Response
     {
         $response = new VoiceResponse;
+        $digits = (string) $request->input('Digits');
 
-        if (! $organization->offersEmergencyLine() || $request->input('Digits') !== (string) $organization->emergency_digit) {
+        if ($digits !== '' && $digits === (string) $organization->donate_digit && $organization->offersDonationsByPhone()) {
+            $response->redirect($organization->webhookUrl('donate.start'));
+
+            return $this->twiml($response);
+        }
+
+        if (! $organization->offersEmergencyLine() || $digits !== (string) $organization->emergency_digit) {
             $response->redirect($this->url('voicemail', $organization));
 
             return $this->twiml($response);
@@ -355,7 +362,9 @@ class VoiceController extends Controller
      */
     private function afterHoursPrompt(VoiceResponse $response, Organization $organization): void
     {
-        if (! $organization->offersEmergencyLine()) {
+        $offersDonations = $organization->offersDonationsByPhone();
+
+        if (! $organization->offersEmergencyLine() && ! $offersDonations) {
             $this->speak($response, $organization, 'after_hours', $organization->afterHoursText());
             $response->redirect($this->url('voicemail', $organization));
 
@@ -369,7 +378,14 @@ class VoiceController extends Controller
             'actionOnEmptyResult' => 'true',
         ]);
         $this->speak($gather, $organization, 'after_hours', $organization->afterHoursText());
-        $this->say($gather, $organization, $organization->emergencyPromptText());
+
+        if ($offersDonations) {
+            $this->say($gather, $organization, "To make a donation, press {$organization->donate_digit}.");
+        }
+
+        $this->say($gather, $organization, $organization->offersEmergencyLine()
+            ? $organization->emergencyPromptText()
+            : 'Otherwise, stay on the line to leave a message.');
 
         // Telnyx moves on here when nothing is pressed (see redirectWhenNothingPressed).
         $response->redirect($this->url('after-hours-key', $organization));

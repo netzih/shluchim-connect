@@ -41,10 +41,10 @@ class DonateCallController extends Controller
             $options[] = 'To give now with a credit card, press 2.';
         }
 
-        // E.g. no card entry, and this caller's number can't get texts: say so and go back to the menu.
+        // E.g. no card entry, and this caller's number can't get texts: say so and start the call over (the menu, or the after-hours message).
         if ($options === []) {
             $this->say($response, $organization, 'Sorry, we cannot take a donation on this call.');
-            $response->redirect($organization->webhookUrl('voice.menu'));
+            $response->redirect($organization->webhookUrl('voice.incoming'));
 
             return $this->twiml($response);
         }

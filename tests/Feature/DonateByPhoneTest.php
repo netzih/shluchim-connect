@@ -86,8 +86,43 @@ class DonateByPhoneTest extends TestCase
 
         $this->callStep('donate.start', ['From' => 'anonymous'])
             ->assertSee('Sorry, we cannot take a donation on this call.')
-            ->assertSee(route('voice.menu', ['provider' => 'twilio', 'organization' => $this->organization]), false)
+            ->assertSee(route('voice.incoming', ['provider' => 'twilio', 'organization' => $this->organization]), false)
             ->assertDontSee('<Gather', false);
+    }
+
+    public function test_after_hours_callers_are_offered_donations_and_the_key_opens_them(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 19:30', 'America/Los_Angeles'));
+
+        $this->callStep('voice.incoming')
+            ->assertSee('Our office is currently closed.')
+            ->assertSee('To make a donation, press 5.')
+            ->assertSee('Otherwise, stay on the line to leave a message.')
+            ->assertSee('/voice/after-hours-key', false);
+
+        $this->callStep('voice.after-hours-key', ['Digits' => '5'])
+            ->assertSee(route('donate.start', ['provider' => 'twilio', 'organization' => $this->organization]), false);
+        $this->callStep('voice.after-hours-key', ['Digits' => '1'])->assertSee('/voice/voicemail', false);
+    }
+
+    public function test_after_hours_the_donation_and_emergency_keys_are_both_offered(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 19:30', 'America/Los_Angeles'));
+        $this->organization->update(['emergency_enabled' => true, 'emergency_phone' => '+15105550999', 'emergency_digit' => 9]);
+
+        $this->callStep('voice.incoming')
+            ->assertSee('To make a donation, press 5.')
+            ->assertSee('If this is an emergency, press 9.');
+
+        $this->callStep('voice.after-hours-key', ['Digits' => '5'])->assertSee('/donate/start', false)->assertDontSee('<Dial', false);
+        $this->callStep('voice.after-hours-key', ['Digits' => '9'])->assertSee('+15105550999');
+    }
+
+    public function test_donations_are_not_offered_on_shabbos(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-28 11:00', 'America/Los_Angeles'));
+
+        $this->callStep('voice.incoming')->assertDontSee('donation')->assertSee('<Hangup/>', false);
     }
 
     public function test_pressing_1_texts_the_caller_a_link(): void
