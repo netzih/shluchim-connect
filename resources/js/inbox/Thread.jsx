@@ -299,7 +299,7 @@ function MessageBubble({ item, org }) {
 export default function Thread() {
     const { conversationId } = useParams();
     const navigate = useNavigate();
-    const { org, refreshList, placeCall } = useInbox();
+    const { org, refreshList, placeCall, live, inboxChange } = useInbox();
     const [data, setData] = useState(null);
     const [draft, setDraft] = useState('');
     const [sending, setSending] = useState(false);
@@ -310,6 +310,7 @@ export default function Thread() {
     const [crmNote, setCrmNote] = useState('');
     const bottom = useRef(null);
     const lastCount = useRef(0);
+    const [version, setVersion] = useState(0);
 
     useEffect(() => {
         setData(null);
@@ -317,6 +318,10 @@ export default function Thread() {
         api.markRead(org.slug, conversationId).then(refreshList).catch(() => {});
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [org.slug, conversationId]);
+
+    useEffect(() => {
+        if (inboxChange?.conversations.includes(Number(conversationId))) setVersion((v) => v + 1);
+    }, [inboxChange, conversationId]);
 
     usePolling(
         async () => {
@@ -326,8 +331,8 @@ export default function Thread() {
                 if (e.status === 404) navigate('/app', { replace: true });
             }
         },
-        5000,
-        [org.slug, conversationId],
+        live ? 60000 : 5000,
+        [org.slug, conversationId, version],
     );
 
     useLayoutEffect(() => {

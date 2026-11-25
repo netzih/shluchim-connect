@@ -28,5 +28,5 @@ rsync -az --delete \
     --exclude='.php-version' --exclude='.php-ini' \
     ./ "$HOST:$DIR/"
 
-ssh "$HOST" "cd $DIR && $PHP artisan package:discover -q && $PHP artisan migrate --force -n && $PHP artisan filament:assets -q && ([ -L public/storage ] || $PHP artisan storage:link -q) && $PHP artisan optimize -q && $PHP artisan queue:restart -q"
+ssh "$HOST" "cd $DIR && $PHP artisan package:discover -q && $PHP artisan migrate --force -n && $PHP artisan filament:assets -q && ([ -L public/storage ] || $PHP artisan storage:link -q) && $PHP artisan optimize -q && $PHP artisan queue:restart -q && $PHP artisan reverb:restart -q"
 echo "Deployed."

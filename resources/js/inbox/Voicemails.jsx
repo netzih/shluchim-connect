@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from './api.js';
 import { duration, relativeTime } from './format.js';
@@ -6,8 +6,13 @@ import { usePolling } from './usePolling.js';
 import { useInbox } from './Shell.jsx';
 
 export default function Voicemails() {
-    const { org } = useInbox();
+    const { org, live, inboxChange } = useInbox();
     const [voicemails, setVoicemails] = useState(null);
+    const [version, setVersion] = useState(0);
+
+    useEffect(() => {
+        if (inboxChange?.voicemails) setVersion((v) => v + 1);
+    }, [inboxChange]);
 
     usePolling(
         async () => {
@@ -17,8 +22,8 @@ export default function Voicemails() {
                 // Retry on the next poll.
             }
         },
-        15000,
-        [org.slug],
+        live ? 60000 : 15000,
+        [org.slug, version],
     );
 
     return (

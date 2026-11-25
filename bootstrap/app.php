@@ -20,6 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->group(base_path('routes/telephony.php'));
         },
     )
+    // The inbox signs in with Sanctum's session cookie, so channel sign-in sits with the rest of its API.
+    ->withBroadcasting(
+        __DIR__.'/../routes/channels.php',
+        ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']],
+    )
     ->withMiddleware(function (Middleware $middleware): void {
         // Plesk serves PHP behind its own nginx proxy; trust it so URLs keep https for signature checks.
         $middleware->trustProxies(at: '*');

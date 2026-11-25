@@ -6,6 +6,7 @@ import { CallSheet } from './Calling.jsx';
 import ActiveCall from './ActiveCall.jsx';
 import { rememberMethod } from './browserCall.js';
 import { currentSubscription, setBadge } from './push.js';
+import { useLiveInbox } from './live.js';
 
 const InboxContext = createContext(null);
 
@@ -79,6 +80,17 @@ export default function Shell() {
         }
     }, [me, appCall]);
 
+    const activeSlug = requestedOrg || orgSlug;
+    const org = me?.organizations.find((o) => o.slug === activeSlug) || me?.organizations[0];
+    const { live, change: inboxChange } = useLiveInbox(me?.live, org?.id);
+
+    // Something changed in this inbox: reload the list, and the unread counts for the app badge.
+    useEffect(() => {
+        if (!inboxChange) return;
+        setListVersion((v) => v + 1);
+        loadMe();
+    }, [inboxChange, loadMe]);
+
     useEffect(() => {
         if (me) setBadge(me.organizations.reduce((total, o) => total + o.unread, 0));
     }, [me]);
@@ -91,14 +103,13 @@ export default function Shell() {
         return <div className="flex h-full items-center justify-center p-8 text-center text-slate-500">Your account is not part of any organization yet.</div>;
     }
 
-    const activeSlug = requestedOrg || orgSlug;
-    const org = me.organizations.find((o) => o.slug === activeSlug) || me.organizations[0];
-
     const context = {
         me,
         org,
         refreshMe: loadMe,
         refreshList: () => setListVersion((v) => v + 1),
+        live,
+        inboxChange,
         // With a method, skip the choice: "app" starts the in-app call, "phone" rings the staff member's phone right away.
         placeCall: (to, label, method) => {
             if (method === 'app') {

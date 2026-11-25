@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
+use App\Services\InboxUpdates;
 use App\Services\WebPushGateway;
 use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +25,9 @@ class MeController extends Controller
             'phone_display' => PhoneNumber::display($user->phone),
             'push_public_key' => $push->isConfigured() ? $push->publicKey() : null,
             'app_version' => self::appVersion(),
+            'live' => InboxUpdates::clientSettings(),
             'organizations' => $user->organizations->map(fn (Organization $organization): array => [
+                'id' => $organization->id,
                 'slug' => $organization->slug,
                 'name' => $organization->name,
                 'role' => $organization->pivot->role,

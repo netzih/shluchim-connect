@@ -18,7 +18,7 @@ function bannerDismissed() {
 }
 
 export default function ConversationList() {
-    const { me, org, switchOrg, logout, listVersion, refreshMe } = useInbox();
+    const { me, org, switchOrg, logout, listVersion, refreshMe, live } = useInbox();
     const { conversationId } = useParams();
     const [status, setStatus] = useState('open');
     const [search, setSearch] = useState('');
@@ -47,7 +47,8 @@ export default function ConversationList() {
                 // Keep showing the last list; the next poll will retry.
             }
         },
-        10000,
+        // While live updates are connected, polling is only a safety net.
+        live ? 60000 : 10000,
         [org.slug, status, search, listVersion],
     );
 

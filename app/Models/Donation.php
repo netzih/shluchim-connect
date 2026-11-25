@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AnnouncesInboxChanges;
 use Database\Factories\DonationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 class Donation extends Model
 {
     /** @use HasFactory<DonationFactory> */
-    use HasFactory;
+    use AnnouncesInboxChanges, HasFactory;
 
     public const SOURCES = ['web' => 'Donate page', 'text' => 'Text', 'phone' => 'Phone', 'monthly' => 'Monthly'];
 

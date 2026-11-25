@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AnnouncesInboxChanges;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Message extends Model
 {
-    use HasFactory;
+    use AnnouncesInboxChanges, HasFactory;
 
     protected $fillable = [
         'organization_id', 'conversation_id', 'direction', 'body', 'media', 'provider_sid', 'status',

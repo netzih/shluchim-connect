@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AnnouncesInboxChanges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Call extends Model
 {
+    use AnnouncesInboxChanges;
+
     /**
      * Outbound call outcomes. "Connected", "no-answer", "busy", "failed" and "canceled" describe the person called;
      * the others mean the call never got past the staff member's own phone.
