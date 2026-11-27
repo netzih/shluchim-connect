@@ -26,8 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']],
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Plesk serves PHP behind its own nginx proxy; trust it so URLs keep https for signature checks.
-        $middleware->trustProxies(at: '*');
+        // No proxy trust: on this server PHP-FPM already receives the real client address and
+        // HTTPS=on from nginx/Apache, while X-Forwarded-* headers arrive straight from the client.
+        // Trusting them let anyone spoof their IP (rate limits) and the host used in emailed links.
+        // If this app ever moves behind a real proxy/CDN, trust that proxy's addresses only.
         $middleware->redirectGuestsTo('/admin/login');
         $middleware->statefulApi();
     })
