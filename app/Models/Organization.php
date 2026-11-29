@@ -390,7 +390,7 @@ class Organization extends Model
 
     public function missedCallText(): string
     {
-        return $this->missed_call_text ?: "Sorry we missed your call to {$this->name}! You can reply to this text and we'll get back to you. Reply STOP to opt out.";
+        return $this->missed_call_text ?: "Sorry we missed your call to {$this->name}! Reply here and we'll get back to you. Msg&data rates may apply. Reply STOP to opt out.";
     }
 
     /**

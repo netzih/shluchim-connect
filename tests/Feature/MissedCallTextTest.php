@@ -58,6 +58,7 @@ class MissedCallTextTest extends TestCase
 
         Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->conversation->phone === '+14155550123'
             && str_contains($job->body, 'Sorry we missed your call to Chabad Test Center')
+            && str_ends_with($job->body, 'Msg&data rates may apply. Reply STOP to opt out.')
             && $job->automation === MissedCallFollowUp::AUTOMATION);
         $this->assertNotNull(Call::where('call_sid', 'CA1')->sole()->texted_back_at);
     }
