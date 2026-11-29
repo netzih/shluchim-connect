@@ -34,7 +34,7 @@ class DonateCallController extends Controller
         $options = [];
 
         if ($this->canText($request, $organization)) {
-            $options[] = 'To receive a secure donation link by text message, press 1.';
+            $options[] = 'To receive a secure donation link by text message, press 1. Message and data rates may apply.';
         }
 
         if ($organization->takesCardsByPhone()) {
@@ -68,7 +68,7 @@ class DonateCallController extends Controller
 
         if ($digit === '1' && $this->canText($request, $organization)) {
             $conversation = Conversation::forPhone($organization, PhoneNumber::toE164($request->input('From')));
-            SendAutomatedText::dispatch($conversation, "Thank you for calling! Give to {$organization->name} here: {$conversation->giveUrl()}", 'donation');
+            SendAutomatedText::dispatch($conversation, "Thank you for calling! Give to {$organization->name} here: {$conversation->giveUrl()} Reply STOP to opt out.", 'donation');
             $this->say($response, $organization, 'We have sent a donation link to your phone. Thank you, and goodbye.');
             $response->hangup();
 

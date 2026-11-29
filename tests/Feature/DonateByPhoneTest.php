@@ -61,7 +61,7 @@ class DonateByPhoneTest extends TestCase
             ->assertSee(route('donate.start', ['provider' => 'twilio', 'organization' => $this->organization]), false);
 
         $this->callStep('donate.start')
-            ->assertSee('To receive a secure donation link by text message, press 1.')
+            ->assertSee('To receive a secure donation link by text message, press 1. Message and data rates may apply.')
             ->assertSee('To give now with a credit card, press 2.');
     }
 
@@ -132,7 +132,8 @@ class DonateByPhoneTest extends TestCase
             ->assertSee('<Hangup/>', false);
 
         Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->conversation->phone === '+14155550123'
-            && str_contains($job->body, '/give/'.$this->organization->slug.'?d='));
+            && str_contains($job->body, '/give/'.$this->organization->slug.'?d=')
+            && str_ends_with($job->body, 'Reply STOP to opt out.'));
     }
 
     public function test_card_entry_needs_a_twilio_pay_connector(): void
