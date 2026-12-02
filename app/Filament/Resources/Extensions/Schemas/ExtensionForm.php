@@ -32,8 +32,8 @@ class ExtensionForm
                     ),
                 TextInput::make('name')
                     ->label('Name callers hear')
-                    ->placeholder('Rabbi Wagner')
-                    ->helperText('Read aloud as "To reach Rabbi Wagner, press 1."')
+                    ->placeholder('Rabbi Mendel')
+                    ->helperText('Read aloud as "To reach Rabbi Mendel, press 1."')
                     ->required()
                     ->maxLength(80),
                 TextInput::make('phone')

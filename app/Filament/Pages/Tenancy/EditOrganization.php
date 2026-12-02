@@ -208,7 +208,7 @@ class EditOrganization extends EditTenantProfile
                 ->schema([
                     TextInput::make('location_lookup')
                         ->label('ZIP code or city')
-                        ->placeholder('94804 or Richmond, CA')
+                        ->placeholder('11213 or Brooklyn, NY')
                         ->helperText(fn (Get $get): string => filled($get('location_name')) ? "Using {$get('location_name')}." : 'Type a ZIP code or "City, State", then press the search button.')
                         ->dehydrated(false)
                         ->columnSpanFull()
@@ -227,7 +227,7 @@ class EditOrganization extends EditTenantProfile
                                     }
 
                                     if (! $place) {
-                                        Notification::make()->warning()->title('No place found.')->body('Try a 5-digit ZIP code, or "City, State" like "Richmond, CA".')->send();
+                                        Notification::make()->warning()->title('No place found.')->body('Try a 5-digit ZIP code, or "City, State" like "Brooklyn, NY".')->send();
 
                                         return;
                                     }
@@ -352,7 +352,7 @@ class EditOrganization extends EditTenantProfile
                     $this->audioUpload('greeting'),
                     Toggle::make('menu_reads_options')
                         ->label('Read the menu options after the greeting')
-                        ->helperText('Turn this off if your greeting already says the options, like "For Rabbi Wagner press 2, to leave a message press 7."')
+                        ->helperText('Turn this off if your greeting already says the options, like "To reach Rabbi Mendel press 1, to reach Mushky press 2, to leave a message press 0."')
                         ->columnSpanFull(),
                     Textarea::make('after_hours_message')->rows(2)->placeholder(fn (): string => $this->defaults()->afterHoursText()),
                     $this->audioUpload('after_hours'),
