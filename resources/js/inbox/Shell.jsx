@@ -224,7 +224,7 @@ export function OrgName({ className = '' }) {
 }
 
 function inInbox(pathname) {
-    return pathname === '/app' || pathname.startsWith('/app/c/');
+    return pathname === '/app' || pathname.startsWith('/app/c/') || pathname === '/app/missed';
 }
 
 const NAV_LINK = 'rounded-lg px-3 py-2 text-[15px] text-ink hover:bg-mist';

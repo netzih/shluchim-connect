@@ -73,6 +73,8 @@ export const api = {
     createContact: (org, id, person) => request('POST', `/api/v1/organizations/${org}/conversations/${id}/crm-contact`, person),
     voicemails: (org) => request('GET', `/api/v1/organizations/${org}/voicemails`),
     savedReplies: (org) => request('GET', `/api/v1/organizations/${org}/saved-replies`),
+    missedCalls: (org) => request('GET', `/api/v1/organizations/${org}/missed-calls`),
+    clearMissedCalls: (org, callIds = null) => request('POST', `/api/v1/organizations/${org}/missed-calls/clear`, callIds ? { call_ids: callIds } : {}),
     addNote: (org, id, body) => request('POST', `/api/v1/organizations/${org}/conversations/${id}/notes`, { body }),
     deleteNote: (org, id, noteId) => request('DELETE', `/api/v1/organizations/${org}/conversations/${id}/notes/${noteId}`),
     setEmailAlerts: (org, choice) => request('PATCH', `/api/v1/organizations/${org}/email-alerts`, { email_voicemails: choice }),

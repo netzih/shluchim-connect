@@ -5,7 +5,7 @@ import { initials, relativeTime } from './format.js';
 import { usePolling } from './usePolling.js';
 import { LineStrip, OrgName, useInbox } from './Shell.jsx';
 import { permission, pushSupport } from './push.js';
-import { CloseIcon, SearchIcon } from './icons.jsx';
+import { CloseIcon, PhoneIcon, SearchIcon } from './icons.jsx';
 
 const BANNER_KEY = 'connect.alertsPromptDismissed';
 
@@ -103,6 +103,21 @@ export default function ConversationList() {
                         <CloseIcon className="h-4 w-4" />
                     </button>
                 </div>
+            )}
+
+            {status === 'open' && !search && org.missed_callers > 0 && (
+                <Link to="/app/missed" className="mx-4 mb-2 flex items-center gap-3 rounded-2xl bg-mist px-4 py-3 active:bg-line md:hover:bg-brand-soft">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand">
+                        <PhoneIcon className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">Missed calls</span>
+                        <span className="block text-[15px] text-muted">
+                            {org.missed_callers === 1 ? '1 person called' : `${org.missed_callers} people called`} and nobody answered.
+                        </span>
+                    </span>
+                    <span className="text-[15px] font-medium text-brand">See who</span>
+                </Link>
             )}
 
             <ul className="flex-1 overflow-y-auto px-2 pb-4">

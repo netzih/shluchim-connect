@@ -37,6 +37,7 @@ class MeController extends Controller
                 'can_reply' => $organization->sms_outbound_enabled,
                 'unread' => (int) $organization->conversations()->where('status', 'open')->sum('unread_count'),
                 'needs_reply' => $organization->conversations()->where('status', 'open')->whereNotNull('awaiting_reply_since')->count(),
+                'missed_callers' => $organization->calls()->missed()->distinct()->count('from'),
                 'line' => [
                     'status' => $schedule->statusAt($organization)->value,
                     'until' => $schedule->closesAt($organization)?->format('g:i A'),

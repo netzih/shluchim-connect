@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AnnouncesInboxChanges;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -17,7 +18,7 @@ class Call extends Model
      */
     public const OUTBOUND_REACHED = ['connected', 'no-answer', 'busy', 'failed', 'canceled'];
 
-    protected $fillable = ['organization_id', 'conversation_id', 'call_sid', 'direction', 'from', 'to', 'extension_id', 'user_id', 'status', 'outcome', 'texted_back_at', 'accepted', 'duration', 'crm_activity_id'];
+    protected $fillable = ['organization_id', 'conversation_id', 'call_sid', 'direction', 'from', 'to', 'extension_id', 'user_id', 'status', 'outcome', 'texted_back_at', 'handled_at', 'accepted', 'duration', 'crm_activity_id'];
 
     protected $attributes = [
         'direction' => 'inbound',
@@ -25,7 +26,7 @@ class Call extends Model
 
     protected function casts(): array
     {
-        return ['accepted' => 'boolean', 'texted_back_at' => 'datetime'];
+        return ['accepted' => 'boolean', 'texted_back_at' => 'datetime', 'handled_at' => 'datetime'];
     }
 
     public function conversation(): BelongsTo
@@ -46,6 +47,43 @@ class Call extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * How long a missed call stays on the Missed calls list if nobody calls or texts back.
+     */
+    public const MISSED_DAYS = 7;
+
+    /**
+     * What a caller heard when nobody answered, by outcome.
+     *
+     * @var array<string, string>
+     */
+    public const MISSED_OUTCOMES = [
+        'after_hours' => 'Called after hours',
+        'shabbos' => 'Called during Shabbos',
+        'voicemail' => 'Went to voicemail',
+        'emergency' => 'The emergency line didn’t answer',
+    ];
+
+    /**
+     * Finished incoming calls nobody answered, that nobody has called or texted back or cleared yet.
+     *
+     * @param  Builder<Call>  $query
+     */
+    public function scopeMissed(Builder $query): void
+    {
+        $query->where('direction', 'inbound')
+            ->where('accepted', false)
+            ->where(fn (Builder $query) => $query->whereNull('outcome')->orWhereNotIn('outcome', ['answered', 'donation']))
+            ->where(fn (Builder $query) => $query->whereNull('status')->orWhereNotIn('status', ['queued', 'ringing', 'in-progress']))
+            ->whereNull('handled_at')
+            ->where('created_at', '>=', now()->subDays(self::MISSED_DAYS));
+    }
+
+    public function missedOutcomeLabel(): string
+    {
+        return self::MISSED_OUTCOMES[$this->outcome] ?? 'Hung up before reaching anyone';
     }
 
     public function isOutbound(): bool

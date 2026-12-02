@@ -100,6 +100,10 @@ class Conversation extends Model
             'last_preview' => Str::limit($preview, 120),
             'awaiting_reply_since' => $byStaff ? null : $this->awaiting_reply_since,
         ])->save();
+
+        if ($byStaff) {
+            Call::query()->missed()->where('organization_id', $this->organization_id)->where('from', $this->phone)->update(['handled_at' => now()]);
+        }
     }
 
     public function needsReply(): bool
