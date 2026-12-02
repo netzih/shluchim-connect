@@ -13,6 +13,7 @@ export default defineConfig({
                 bunny('Rubik', {
                     weights: [400, 500, 600, 700],
                     subsets: ['latin', 'hebrew'],
+                    optimizedFallbacks: false,
                 }),
             ],
         }),

@@ -8,7 +8,7 @@ const message = document.getElementById('manage-message');
 
 function show(text, ok) {
     message.textContent = text;
-    message.className = `rounded-xl px-3 py-2 text-sm ${ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`;
+    message.className = `rounded-xl px-3 py-2 text-sm ${ok ? 'bg-answer-soft text-answer' : 'bg-red-50 text-red-700'}`;
 }
 
 async function post(url, body = {}) {

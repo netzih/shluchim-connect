@@ -31,7 +31,7 @@ export async function mountStripe(config, onFieldError) {
     const elements = client.elements();
     const card = elements.create('card', {
         hidePostalCode: false,
-        style: { base: { fontSize: '16px', color: '#0f172a', '::placeholder': { color: '#94a3b8' } } },
+        style: { base: { fontSize: '16px', color: '#161b33', '::placeholder': { color: '#4a5170' } } },
     });
     document.getElementById('card-fields').innerHTML = '';
     card.mount('#card-fields');

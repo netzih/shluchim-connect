@@ -54,7 +54,7 @@ function showCardError(text) {
 
 function showMessage(text, kind) {
     message.textContent = text || '';
-    message.className = `rounded-xl px-3 py-2 text-sm ${kind === 'error' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`;
+    message.className = `rounded-xl px-3 py-2 text-sm ${kind === 'error' ? 'bg-red-50 text-red-700' : 'bg-brass-soft text-brass-ink'}`;
     message.classList.toggle('hidden', !text);
 }
 
