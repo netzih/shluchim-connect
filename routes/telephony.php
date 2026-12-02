@@ -30,6 +30,7 @@ Route::prefix('{provider}/{organization}/voice')
         Route::post('recording', 'recording')->name('recording');
         Route::post('transcription', 'transcription')->name('transcription');
         Route::post('status', 'status')->name('status');
+        Route::post('preview', 'preview')->name('preview');
     });
 
 Route::prefix('{provider}/{organization}/donate')

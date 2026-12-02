@@ -129,6 +129,11 @@ class TelnyxProvider implements TelephonyProvider
         $this->placeCall($to, ['Url' => $this->organization->webhookUrl('record.start', ['slot' => $slot])]);
     }
 
+    public function callToPreview(string $to, string $state): void
+    {
+        $this->placeCall($to, ['Url' => $this->organization->webhookUrl('voice.preview', array_filter(['as' => $state]))]);
+    }
+
     /**
      * In-app calling signs each person in with their own Telnyx credential (one browser per credential
      * receives calls, so they can't be shared). Browser calls are parked and handed to our TeXML URL,

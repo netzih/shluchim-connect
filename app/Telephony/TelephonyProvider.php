@@ -70,6 +70,11 @@ interface TelephonyProvider
     public function callToRecord(string $to, string $slot): void;
 
     /**
+     * Calls a staff member and plays what callers hear: the menu, the after-hours message or the Shabbos message.
+     */
+    public function callToPreview(string $to, string $state): void;
+
+    /**
      * A short-lived token that lets this person place calls from the app as the organization.
      *
      * @return array{provider: string, token: string, expires_in: int}

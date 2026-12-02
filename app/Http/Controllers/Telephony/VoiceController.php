@@ -343,6 +343,57 @@ class VoiceController extends Controller
         return response('', 204);
     }
 
+    /**
+     * "Call me to hear it": plays a staff member what callers hear, without logging a call or taking key presses.
+     * `as` picks the menu, the after-hours message or the Shabbos message; without it, whatever plays right now.
+     */
+    public function preview(Request $request, Organization $organization): Response
+    {
+        $state = LineStatus::tryFrom((string) $request->query('as')) ?? $this->schedule->statusAt($organization);
+        $response = new VoiceResponse;
+
+        $this->say($response, $organization, match ($state) {
+            LineStatus::Open => 'Here is what callers hear during office hours.',
+            LineStatus::AfterHours => 'Here is what callers hear after hours.',
+            LineStatus::Shabbos => 'Here is what callers hear on Shabbos and Yom Tov.',
+        });
+        $response->pause(['length' => 1]);
+
+        switch ($state) {
+            case LineStatus::Shabbos:
+                $this->speak($response, $organization, 'shabbos', $organization->shabbosText());
+                break;
+
+            case LineStatus::AfterHours:
+                $this->speak($response, $organization, 'after_hours', $organization->afterHoursText());
+
+                if ($organization->offersDonationsByPhone()) {
+                    $this->say($response, $organization, "To make a donation, press {$organization->donate_digit}.");
+                }
+
+                if ($organization->offersEmergencyLine()) {
+                    $this->say($response, $organization, $organization->emergencyPromptText());
+                } else {
+                    $this->speak($response, $organization, 'voicemail', $organization->voicemailPromptText());
+                }
+                break;
+
+            case LineStatus::Open:
+                $this->speak($response, $organization, 'greeting', $organization->greetingText());
+
+                if ($organization->menu_reads_options || (blank($organization->greeting) && ! $organization->greeting_audio)) {
+                    $this->say($response, $organization, $this->menuOptionsText($organization));
+                }
+                break;
+        }
+
+        $response->pause(['length' => 1]);
+        $this->say($response, $organization, 'That is the end of the preview. Goodbye.');
+        $response->hangup();
+
+        return $this->twiml($response);
+    }
+
     private static function transcriptCacheKey(Organization $organization, string $recordingSid): string
     {
         return "voicemail-transcript:{$organization->id}:{$recordingSid}";
@@ -417,6 +468,15 @@ class VoiceController extends Controller
             $this->speak($gather, $organization, 'greeting', $organization->greetingText());
         }
 
+        $this->say($gather, $organization, $this->menuOptionsText($organization));
+        $this->redirectWhenNothingPressed($response, $organization, $attempt);
+    }
+
+    /**
+     * "To reach Rabbi Mendel, press 1. … To leave a message, press 0."
+     */
+    private function menuOptionsText(Organization $organization): string
+    {
         $options = [];
 
         foreach ($organization->extensions()->where('enabled', true)->get() as $extension) {
@@ -429,8 +489,7 @@ class VoiceController extends Controller
 
         $options[] = "To leave a message, press {$organization->voicemail_digit}.";
 
-        $this->say($gather, $organization, implode(' ', $options));
-        $this->redirectWhenNothingPressed($response, $organization, $attempt);
+        return implode(' ', $options);
     }
 
     /**

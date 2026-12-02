@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Tenancy;
 
 use App\Crm\CrmManager;
 use App\Enums\LineStatus;
+use App\Filament\Actions\PreviewCallAction;
 use App\Models\Organization;
 use App\Services\Geocoder;
 use App\Services\LineSchedule;
@@ -538,6 +539,8 @@ class EditOrganization extends EditTenantProfile
                 })
                 ->color('gray')
                 ->disabled(),
+
+            PreviewCallAction::make(),
 
             Action::make('recordByPhone')
                 ->label('Record by phone')

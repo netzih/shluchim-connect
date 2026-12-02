@@ -118,4 +118,29 @@ class GreetingTest extends TestCase
 
         $this->twilioPost('record.start', [], ['slot' => 'nonsense'])->assertNotFound();
     }
+
+    public function test_a_preview_call_plays_the_menu_without_logging_a_call(): void
+    {
+        $this->organization->update(['greeting' => 'Welcome to the Chabad House.']);
+
+        $this->twilioPost('voice.preview')
+            ->assertSee('Here is what callers hear during office hours.')
+            ->assertSee('Welcome to the Chabad House.')
+            ->assertSee('To reach Rabbi Test, press 2.')
+            ->assertDontSee('<Gather', false)
+            ->assertSee('<Hangup/>', false);
+
+        $this->assertDatabaseCount('calls', 0);
+    }
+
+    public function test_a_preview_call_can_play_the_after_hours_or_shabbos_message(): void
+    {
+        $this->twilioPost('voice.preview', [], ['as' => 'after_hours'])
+            ->assertSee('Here is what callers hear after hours.')
+            ->assertSee('Our office is currently closed.')
+            ->assertSee('Please leave a message after the tone.');
+
+        $this->twilioPost('voice.preview', [], ['as' => 'shabbos'])
+            ->assertSee('In honor of Shabbat');
+    }
 }

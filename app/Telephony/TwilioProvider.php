@@ -135,6 +135,14 @@ class TwilioProvider implements TelephonyProvider
         ]);
     }
 
+    public function callToPreview(string $to, string $state): void
+    {
+        $this->client()->calls->create($to, $this->organization->phone_number, [
+            'url' => $this->organization->webhookUrl('voice.preview', array_filter(['as' => $state])),
+            'method' => 'POST',
+        ]);
+    }
+
     /**
      * Creates, once per organization, the API key and TwiML app that in-app calling needs.
      */

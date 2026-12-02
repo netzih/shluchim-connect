@@ -15,7 +15,9 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Tests\Support\FakeTwilioHttpClient;
 use Tests\TestCase;
+use Twilio\Http\Client as TwilioHttpClient;
 
 class AdminPanelTest extends TestCase
 {
@@ -47,6 +49,20 @@ class AdminPanelTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('saved_replies', ['organization_id' => $this->organization->id, 'title' => 'Directions']);
+    }
+
+    public function test_call_me_to_hear_it_rings_the_staff_member_with_the_chosen_message(): void
+    {
+        $twilio = new FakeTwilioHttpClient(['Calls.json' => ['sid' => 'CApreview']]);
+        $this->app->instance(TwilioHttpClient::class, $twilio);
+
+        Livewire::test(ListExtensions::class)
+            ->callAction('previewCall', ['as' => 'after_hours', 'phone' => '510-555-0110'])
+            ->assertHasNoActionErrors();
+
+        $this->assertStringContainsString('Calls.json', $twilio->requests[0]['url']);
+        $this->assertSame('+15105550110', $twilio->requests[0]['data']['To']);
+        $this->assertStringContainsString('/voice/preview?as=after_hours', $twilio->requests[0]['data']['Url']);
     }
 
     public function test_owner_can_save_office_hours(): void
