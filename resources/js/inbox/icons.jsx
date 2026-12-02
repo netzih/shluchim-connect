@@ -117,6 +117,15 @@ export function ExternalIcon({ className = 'h-3.5 w-3.5' }) {
     );
 }
 
+export function NoteIcon({ className = 'h-4 w-4' }) {
+    return (
+        <Stroke className={className}>
+            <path d="M5 3h10l4 4v14H5z" />
+            <path d="M15 3v4h4M8 12h8M8 16h5" />
+        </Stroke>
+    );
+}
+
 export function ArchiveIcon({ className = 'h-5 w-5' }) {
     return (
         <Stroke className={className}>

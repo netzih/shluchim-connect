@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { duration, fullTime } from './format.js';
 import { usePolling } from './usePolling.js';
 import { useInbox } from './Shell.jsx';
-import { ArchiveIcon, BackIcon, ExternalIcon, HeartIcon, MicIcon, PaperclipIcon, PhoneIcon, SendIcon, WarningIcon } from './icons.jsx';
+import { ArchiveIcon, BackIcon, ExternalIcon, NoteIcon, HeartIcon, MicIcon, PaperclipIcon, PhoneIcon, SendIcon, WarningIcon } from './icons.jsx';
 
 function BackButton() {
     return (
@@ -264,6 +264,25 @@ function SavedReplyPicker({ org, onChoose, onClose }) {
     );
 }
 
+function NoteEntry({ item, onDelete }) {
+    return (
+        <div className="mx-auto w-full max-w-[90%] rounded-2xl border border-dashed border-muted/50 bg-white px-4 py-3 md:max-w-[70%]">
+            <p className="mb-1 flex items-center justify-between gap-2 text-[13px] font-semibold text-muted">
+                <span className="flex items-center gap-1.5">
+                    <NoteIcon className="h-4 w-4" />
+                    Note for the team{item.written_by ? ` · ${item.written_by}` : ''}
+                </span>
+                {item.mine && (
+                    <button onClick={() => onDelete(item)} className="font-medium text-muted underline-offset-2 hover:underline">
+                        Delete
+                    </button>
+                )}
+            </p>
+            <p className="whitespace-pre-wrap break-words text-[15px]">{item.body}</p>
+        </div>
+    );
+}
+
 function VoicemailBubble({ item }) {
     return (
         <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${item.emergency ? 'bg-red-50' : 'bg-mist'} md:max-w-[70%]`}>
@@ -374,6 +393,7 @@ export default function Thread() {
     const [picking, setPicking] = useState(false);
     const [adding, setAdding] = useState(false);
     const [pickingReply, setPickingReply] = useState(false);
+    const [mode, setMode] = useState('text');
     const [checking, setChecking] = useState(false);
     const [crmNote, setCrmNote] = useState('');
     const bottom = useRef(null);
@@ -420,6 +440,7 @@ export default function Thread() {
 
     const { conversation, timeline } = data;
     const canReply = org.can_reply && !conversation.opted_out;
+    const writingNote = mode === 'note' || !canReply;
 
     async function send(event) {
         event.preventDefault();
@@ -428,7 +449,11 @@ export default function Thread() {
         setSending(true);
         setError('');
         try {
-            await api.reply(org.slug, conversationId, body);
+            if (writingNote) {
+                await api.addNote(org.slug, conversationId, body);
+            } else {
+                await api.reply(org.slug, conversationId, body);
+            }
             setDraft('');
             setData(await api.conversation(org.slug, conversationId));
             refreshList();
@@ -437,6 +462,16 @@ export default function Thread() {
             setError(e.message);
         } finally {
             setSending(false);
+        }
+    }
+
+    async function deleteNote(note) {
+        if (!window.confirm('Delete this note?')) return;
+        try {
+            await api.deleteNote(org.slug, conversationId, note.id);
+            setData(await api.conversation(org.slug, conversationId));
+        } catch (e) {
+            setError(e.message);
         }
     }
 
@@ -521,6 +556,8 @@ export default function Thread() {
                                     <CallBubble item={item} />
                                 ) : item.type === 'donation' ? (
                                     <DonationEntry item={item} />
+                                ) : item.type === 'note' ? (
+                                    <NoteEntry item={item} onDelete={deleteNote} />
                                 ) : (
                                     <MessageBubble item={item} org={org} />
                                 )}
@@ -570,20 +607,43 @@ export default function Thread() {
 
             <footer className="safe-bottom border-t border-line bg-white px-3 pt-2 md:px-6 md:pt-3">
                 {error && <p className="mb-2 px-1 text-sm text-red-700">{error}</p>}
-                {conversation.opted_out ? (
-                    <p className="px-1 pb-2 text-center text-[15px] text-muted">This person texted STOP. They need to text START before you can reply.</p>
-                ) : !org.can_reply ? (
-                    <p className="px-1 pb-2 text-center text-[15px] text-muted">Replies turn on once texting registration (A2P 10DLC) is approved.</p>
-                ) : null}
-                {canReply && (
-                    <div className="flex gap-1.5 pb-2">
-                        <button type="button" onClick={() => setPickingReply(true)} className="rounded-full border border-line px-3 py-1.5 text-[13px] font-medium active:bg-mist md:hover:bg-mist">
+                {!canReply && (
+                    <p className="px-1 pb-2 text-center text-[15px] text-muted">
+                        {conversation.opted_out
+                            ? 'This person texted STOP. They need to text START before you can reply.'
+                            : 'Replies turn on once texting registration (A2P 10DLC) is approved.'}{' '}
+                        You can still leave a note for the team.
+                    </p>
+                )}
+                <div className="flex items-center gap-1.5 pb-2">
+                    {canReply && (
+                        <div className="mr-1 flex rounded-full bg-mist p-0.5 text-[13px]" role="radiogroup" aria-label="Write">
+                            {[
+                                ['text', 'Text'],
+                                ['note', 'Note'],
+                            ].map(([value, label]) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={mode === value}
+                                    onClick={() => setMode(value)}
+                                    className={`rounded-full px-3 py-1 font-medium ${mode === value ? 'bg-white text-ink shadow-sm' : 'text-muted'}`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {canReply && !writingNote && (
+                        <button type="button" onClick={() => setPickingReply(true)} className="rounded-full border border-line px-3 py-1 text-[13px] font-medium active:bg-mist md:hover:bg-mist">
                             Saved replies
                         </button>
-                    </div>
-                )}
-                {canReply && (
-                    <form onSubmit={send} className="flex items-end gap-2 pb-1">
+                    )}
+                </div>
+                <form onSubmit={send} className="flex items-end gap-2 pb-1">
+                    <label className="flex flex-1">
+                        <span className="sr-only">{writingNote ? 'Note for the team' : 'Text message'}</span>
                         <textarea
                             rows={1}
                             value={draft}
@@ -591,18 +651,20 @@ export default function Thread() {
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) send(e);
                             }}
-                            placeholder={`Text ${conversation.name ? conversation.name.split(/\s+/)[0] : conversation.phone_display}`}
-                            className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border border-line px-4 py-2.5 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
+                            placeholder={writingNote ? 'Note only your team can see' : `Text ${conversation.name ? conversation.name.split(/\s+/)[0] : conversation.phone_display}`}
+                            className={`max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border px-4 py-2.5 text-base outline-none focus:ring-2 ${
+                                writingNote ? 'border-dashed border-muted/60 bg-mist focus:ring-line' : 'border-line focus:border-brand focus:ring-brand-soft'
+                            }`}
                         />
-                        <button
-                            disabled={sending || !draft.trim()}
-                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white disabled:opacity-40"
-                            aria-label="Send"
-                        >
-                            <SendIcon />
-                        </button>
-                    </form>
-                )}
+                    </label>
+                    <button
+                        disabled={sending || !draft.trim()}
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${writingNote ? 'bg-ink' : 'bg-brand'}`}
+                        aria-label={writingNote ? 'Save note' : 'Send'}
+                    >
+                        <SendIcon />
+                    </button>
+                </form>
             </footer>
         </div>
     );

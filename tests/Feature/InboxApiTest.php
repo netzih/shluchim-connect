@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\SyncMessageToCrm;
 use App\Jobs\SyncVoicemailToCrm;
 use App\Models\Conversation;
+use App\Models\ConversationNote;
 use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Organization;
@@ -231,6 +232,44 @@ class InboxApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.title', 'Service times');
+    }
+
+    public function test_team_notes_show_in_the_timeline_without_moving_the_conversation(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->conversation->forceFill(['last_activity_at' => now()->subDay(), 'last_preview' => 'Shalom'])->save();
+
+        $this->postJson($this->api('conversations.notes.store', ['conversation' => $this->conversation->id]), ['body' => 'Prefers texts to calls.'])
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'note')
+            ->assertJsonPath('data.mine', true);
+
+        $this->getJson($this->api('conversations.show', ['conversation' => $this->conversation->id]))
+            ->assertJsonFragment(['type' => 'note', 'body' => 'Prefers texts to calls.', 'written_by' => $this->user->name]);
+        $this->assertSame('Shalom', $this->conversation->fresh()->last_preview);
+        $this->assertTrue($this->conversation->fresh()->last_activity_at->lessThan(now()->subHours(23)));
+    }
+
+    public function test_only_the_writer_can_delete_a_note(): void
+    {
+        $colleague = User::factory()->create();
+        $this->organization->users()->attach($colleague, ['role' => 'staff']);
+        $note = ConversationNote::factory()->for($this->conversation)->create(['user_id' => $colleague->id]);
+        Sanctum::actingAs($this->user);
+
+        $this->deleteJson($this->api('conversations.notes.destroy', ['conversation' => $this->conversation->id, 'note' => $note->id]))->assertForbidden();
+
+        Sanctum::actingAs($colleague);
+        $this->deleteJson($this->api('conversations.notes.destroy', ['conversation' => $this->conversation->id, 'note' => $note->id]))->assertOk();
+        $this->assertModelMissing($note);
+    }
+
+    public function test_a_note_from_another_conversation_cannot_be_reached(): void
+    {
+        Sanctum::actingAs($this->user);
+        $other = ConversationNote::factory()->for(Conversation::factory()->for($this->organization))->create(['user_id' => $this->user->id]);
+
+        $this->deleteJson($this->api('conversations.notes.destroy', ['conversation' => $this->conversation->id, 'note' => $other->id]))->assertNotFound();
     }
 
     public function test_reading_and_archiving(): void

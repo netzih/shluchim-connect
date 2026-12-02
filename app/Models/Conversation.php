@@ -70,6 +70,11 @@ class Conversation extends Model
         return $this->hasMany(Call::class);
     }
 
+    public function notes(): HasMany
+    {
+        return $this->hasMany(ConversationNote::class);
+    }
+
     /**
      * Records new inbound activity: bumps it to the top, marks it unread and reopens it if archived.
      * A text or voicemail also waits for a reply; a gift doesn't.

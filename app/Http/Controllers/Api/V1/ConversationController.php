@@ -8,6 +8,7 @@ use App\Crm\CrmException;
 use App\Crm\CrmManager;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CallResource;
+use App\Http\Resources\ConversationNoteResource;
 use App\Http\Resources\ConversationResource;
 use App\Http\Resources\DonationResource;
 use App\Http\Resources\MessageResource;
@@ -17,6 +18,7 @@ use App\Jobs\SyncMessageToCrm;
 use App\Jobs\SyncVoicemailToCrm;
 use App\Models\Call;
 use App\Models\Conversation;
+use App\Models\ConversationNote;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\Voicemail;
@@ -63,11 +65,13 @@ class ConversationController extends Controller
 
         $calls = $conversation->calls()->where('direction', 'outbound')->with('user')->latest()->limit(50)->get();
         $donations = $conversation->donations()->whereIn('status', ['succeeded', 'declined', 'unknown'])->latest()->limit(50)->get();
+        $notes = $conversation->notes()->with('user')->latest()->limit(100)->get();
 
         $timeline = collect(MessageResource::collection($messages)->resolve())
             ->concat(VoicemailResource::collection($voicemails)->resolve())
             ->concat(CallResource::collection($calls)->resolve())
             ->concat(DonationResource::collection($donations)->resolve())
+            ->concat(ConversationNoteResource::collection($notes)->resolve())
             ->sortBy('at')
             ->values();
 
@@ -92,6 +96,34 @@ class ConversationController extends Controller
         }
 
         return (new MessageResource($message->load(['organization', 'sentBy'])))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Leaves a note for the team on this conversation. It doesn't change the inbox order or whether a reply is needed.
+     */
+    public function storeNote(Request $request, Organization $organization, Conversation $conversation): JsonResponse
+    {
+        $validated = $request->validate(['body' => ['required', 'string', 'max:2000']]);
+
+        $note = $conversation->notes()->create([
+            'organization_id' => $organization->id,
+            'user_id' => $request->user()->id,
+            'body' => trim($validated['body']),
+        ]);
+
+        return (new ConversationNoteResource($note->load('user')))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Deletes a note. Only the person who wrote it can.
+     */
+    public function destroyNote(Request $request, Organization $organization, Conversation $conversation, ConversationNote $note): JsonResponse
+    {
+        abort_unless($note->user_id === $request->user()->id, 403, 'Only the person who wrote a note can delete it.');
+
+        $note->delete();
+
+        return response()->json(['ok' => true]);
     }
 
     public function read(Organization $organization, Conversation $conversation): JsonResponse
