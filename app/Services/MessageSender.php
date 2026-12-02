@@ -54,7 +54,10 @@ class MessageSender
             ...$attributes,
         ]);
 
-        $conversation->recordOutbound($body, byStaff: isset($attributes['sent_by_user_id']));
+        // An announcement goes to everyone on the list; it shouldn't move each of their conversations to the top.
+        if (($attributes['automation'] ?? null) !== Announcements::AUTOMATION) {
+            $conversation->recordOutbound($body, byStaff: isset($attributes['sent_by_user_id']));
+        }
         SyncMessageToCrm::dispatch($message);
 
         return $message;

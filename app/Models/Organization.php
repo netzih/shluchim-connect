@@ -130,6 +130,7 @@ class Organization extends Model
             'stripe_secret_key' => 'encrypted',
             'donation_amounts' => 'array',
             'donate_digit' => 'integer',
+            'announcements_enabled_at' => 'datetime',
         ];
     }
 
@@ -253,6 +254,27 @@ class Organization extends Model
     public function specialDays(): HasMany
     {
         return $this->hasMany(SpecialDay::class);
+    }
+
+    public function announcements(): HasMany
+    {
+        return $this->hasMany(Announcement::class);
+    }
+
+    /**
+     * People who texted JOIN and haven't opted out or been blocked since.
+     */
+    public function announcementSubscribers(): HasMany
+    {
+        return $this->conversations()->whereNotNull('subscribed_at')->whereNull('opted_out_at')->whereNull('blocked_at');
+    }
+
+    /**
+     * Announcements go out only after an admin confirmed an approved campaign covers them, and texting is on.
+     */
+    public function sendsAnnouncements(): bool
+    {
+        return $this->announcements_enabled_at !== null && $this->sms_active && $this->sms_outbound_enabled;
     }
 
     public function savedReplies(): HasMany

@@ -15,7 +15,7 @@ use App\Support\PhoneNumber;
  */
 class InboundMessages
 {
-    public function __construct(private TextToGive $textToGive) {}
+    public function __construct(private TextToGive $textToGive, private Announcements $announcements) {}
 
     /**
      * Carrier-standard opt-out and opt-in keywords. Both providers also reply to these and block sending after STOP.
@@ -49,6 +49,10 @@ class InboundMessages
         if ($message->wasRecentlyCreated && $conversation->isBlocked()) {
             // Kept for the record, but no inbox entry, alert, CRM note or text-to-give.
             $this->applyOptOutKeywords($conversation, $body);
+        } elseif ($message->wasRecentlyCreated && $this->announcements->isJoinRequest($organization, $conversation, $body)) {
+            $this->announcements->subscribe($conversation->setRelation('organization', $organization));
+            $conversation->recordInbound($body, needsReply: false);
+            SyncMessageToCrm::dispatch($message);
         } elseif ($message->wasRecentlyCreated) {
             $this->applyOptOutKeywords($conversation, $body);
             $conversation->recordInbound($body !== '' ? $body : '📎 Attachment');
@@ -75,7 +79,7 @@ class InboundMessages
         $keyword = strtoupper(trim($body));
 
         if (in_array($keyword, self::OPT_OUT, true)) {
-            $conversation->forceFill(['opted_out_at' => now()])->save();
+            $conversation->forceFill(['opted_out_at' => now(), 'subscribed_at' => null])->save();
         } elseif (in_array($keyword, self::OPT_IN, true) && $conversation->isOptedOut()) {
             $conversation->forceFill(['opted_out_at' => null])->save();
         }

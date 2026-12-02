@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\LineStatus;
 use App\Models\Conversation;
+use App\Services\Announcements;
 use App\Services\LineSchedule;
 use App\Services\MessageSender;
 use DateTimeInterface;
@@ -42,6 +43,11 @@ class SendAutomatedText implements ShouldQueue
         if ($schedule->statusAt($conversation->organization) === LineStatus::Shabbos) {
             $this->release(self::SHABBOS_RECHECK_SECONDS);
 
+            return;
+        }
+
+        // An announcement waiting in the queue is dropped if the person left the list or announcements were turned off.
+        if ($this->automation === Announcements::AUTOMATION && (! $conversation->subscribed_at || ! $conversation->organization->sendsAnnouncements())) {
             return;
         }
 

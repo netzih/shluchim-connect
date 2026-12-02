@@ -40,6 +40,7 @@ class Conversation extends Model
             'opted_out_at' => 'datetime',
             'awaiting_reply_since' => 'datetime',
             'blocked_at' => 'datetime',
+            'subscribed_at' => 'datetime',
             'pending_gift_at' => 'datetime',
             'give_token_at' => 'datetime',
             'pending_gift_cents' => 'integer',
