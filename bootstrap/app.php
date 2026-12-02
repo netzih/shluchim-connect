@@ -30,6 +30,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // HTTPS=on from nginx/Apache, while X-Forwarded-* headers arrive straight from the client.
         // Trusting them let anyone spoof their IP (rate limits) and the host used in emailed links.
         // If this app ever moves behind a real proxy/CDN, trust that proxy's addresses only.
+        // Twilio signs webhook fields exactly as sent, so they must reach the signature check untouched:
+        // trimming would make a text ending in a space fail it.
+        $middleware->trimStrings(except: [fn (Request $request) => $request->is('twilio/*')]);
+        $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('twilio/*')]);
         $middleware->redirectGuestsTo('/admin/login');
         $middleware->statefulApi();
     })

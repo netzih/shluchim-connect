@@ -75,6 +75,13 @@ class SmsFlowTest extends TestCase
         Queue::assertNotPushed(SyncMessageToCrm::class);
     }
 
+    public function test_a_text_with_spaces_around_it_passes_the_signature_check(): void
+    {
+        $this->textIn(' See you Sunday ')->assertOk();
+
+        $this->assertSame(1, Message::count());
+    }
+
     public function test_twilio_retries_do_not_duplicate_messages(): void
     {
         $this->textIn('Hello');
