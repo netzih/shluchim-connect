@@ -13,12 +13,15 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class ExtensionResource extends Resource
 {
     protected static ?string $model = Extension::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhoneArrowUpRight;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Set up';
 
     protected static ?string $modelLabel = 'menu option';
 

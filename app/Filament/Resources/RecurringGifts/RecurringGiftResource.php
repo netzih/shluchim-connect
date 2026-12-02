@@ -11,12 +11,15 @@ use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class RecurringGiftResource extends Resource
 {
     protected static ?string $model = RecurringGift::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowPath;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Activity';
 
     protected static ?string $navigationLabel = 'Monthly gifts';
 

@@ -9,12 +9,15 @@ use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class CallResource extends Resource
 {
     protected static ?string $model = Call::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhone;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Activity';
 
     protected static ?string $navigationLabel = 'Call log';
 

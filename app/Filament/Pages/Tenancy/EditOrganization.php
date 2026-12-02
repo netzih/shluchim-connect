@@ -25,6 +25,8 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Tenancy\EditTenantProfile;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -55,318 +57,338 @@ class EditOrganization extends EditTenantProfile
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Organization')
-                ->schema([
-                    TextInput::make('name')->required()->maxLength(120),
+            Tabs::make('Settings')
+                ->contained(false)
+                ->persistTabInQueryString('section')
+                ->tabs([
+                    Tab::make('Phone line')
+                        ->schema([
+                            Section::make('Organization')
+                                ->schema([
+                                    TextInput::make('name')->required()->maxLength(120),
+                                ]),
+
+                            Section::make('Phone provider')
+                                ->description('Your own Twilio or Telnyx account. Calls and texts are billed by the provider to that account.')
+                                ->schema([
+                                    Select::make('telephony_provider')
+                                        ->label('Provider')
+                                        ->options(TelephonyManager::PROVIDERS)
+                                        ->helperText(fn (Get $get): ?string => $get('telephony_provider') !== $this->tenant->telephony_provider
+                                            ? 'Save to switch. Turn off the phone menu and texting inbox first.'
+                                            : null)
+                                        ->required()
+                                        ->live(),
+                                    TextInput::make('twilio_account_sid')
+                                        ->label('Account SID')
+                                        ->placeholder('AC…')
+                                        ->helperText('Find the Account SID and Auth Token on the Twilio console home page.')
+                                        ->regex('/^AC[0-9a-f]{32}$/')
+                                        ->live(onBlur: true)
+                                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TwilioProvider::KEY),
+                                    TextInput::make('twilio_auth_token')
+                                        ->label('Auth Token')
+                                        ->password()
+                                        ->placeholder(fn (): string => $this->tenant->twilio_auth_token ? 'Saved. Leave blank to keep it.' : '')
+                                        ->dehydrated(fn (?string $state): bool => filled($state))
+                                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TwilioProvider::KEY),
+                                    Select::make('twilio_number_sid')
+                                        ->label('Phone number')
+                                        ->helperText('Save your SID and token first, then pick the number this menu answers.')
+                                        ->options(fn (): array => $this->numberOptions(TwilioProvider::KEY))
+                                        ->searchable()
+                                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TwilioProvider::KEY),
+                                    TextInput::make('telnyx_api_key')
+                                        ->label('API key')
+                                        ->password()
+                                        ->placeholder(fn (): string => $this->tenant->telnyx_api_key ? 'Saved. Leave blank to keep it.' : 'KEY…')
+                                        ->helperText('In the Telnyx portal: Account settings → Keys & Credentials → API Keys → Create API Key.')
+                                        ->dehydrated(fn (?string $state): bool => filled($state))
+                                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TelnyxProvider::KEY),
+                                    TextInput::make('telnyx_public_key')
+                                        ->label('Public key')
+                                        ->helperText('On the same Keys & Credentials page, under Public Key. Used to check that calls and texts really come from Telnyx.')
+                                        ->regex('/^[A-Za-z0-9+\/]{43}=$/')
+                                        ->validationMessages(['regex' => 'Paste the whole public key (44 characters, ending in =).'])
+                                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TelnyxProvider::KEY),
+                                    Select::make('telnyx_number_id')
+                                        ->label('Phone number')
+                                        ->helperText('Save your API key and public key first, then pick the number this menu answers.')
+                                        ->options(fn (): array => $this->numberOptions(TelnyxProvider::KEY))
+                                        ->searchable()
+                                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TelnyxProvider::KEY),
+                                ])
+                                ->columns(1),
+
+                            Section::make('Forwarded calls')
+                                ->schema([
+                                    Radio::make('caller_id_mode')
+                                        ->label('Caller ID shown on your phone')
+                                        ->options([
+                                            'caller' => "The caller's number",
+                                            'org' => "This organization's number",
+                                        ])
+                                        ->helperText('Either way, you hear the announcement and press 1 to accept, so you always know it is an organization call.')
+                                        ->required(),
+                                    Select::make('voicemail_digit')
+                                        ->label('Voicemail key')
+                                        ->options(array_combine(range(0, 9), array_map('strval', range(0, 9))))
+                                        ->helperText('Callers press this to leave a message. Menu keys for people are set under Phone menu.')
+                                        ->required()
+                                        ->notIn(fn (): array => [...$this->tenant->extensions()->pluck('digit')->all(), ...($this->tenant->donate_digit !== null ? [$this->tenant->donate_digit] : [])])
+                                        ->validationMessages(['not_in' => 'That key is already used in the phone menu.']),
+                                    TextInput::make('ring_timeout')
+                                        ->label('Ring for (seconds) before voicemail')
+                                        ->helperText('Keep this shorter than your cell carrier\'s voicemail pickup, usually about 25 seconds.')
+                                        ->numeric()->minValue(10)->maxValue(60)->required(),
+                                    TextInput::make('voicemail_max_seconds')
+                                        ->label('Longest voicemail (seconds)')
+                                        ->numeric()->minValue(30)->maxValue(600)->required(),
+                                    Toggle::make('transcribe_voicemails')
+                                        ->label('Transcribe voicemails')
+                                        ->helperText(fn (Get $get): string => $get('telephony_provider') === TelnyxProvider::KEY
+                                            ? 'Shows the words of each message in alerts, the inbox and the CRM. Telnyx bills transcription per minute on your Telnyx account.'
+                                            : 'Shows the words of each message in alerts, the inbox and the CRM. Twilio bills about 5¢ a minute on your Twilio account, and only transcribes English messages under two minutes.')
+                                        ->columnSpanFull(),
+                                ])
+                                ->columns(2),
+
+                        ]),
+                    Tab::make('What callers hear')
+                        ->schema([
+                            Section::make('What callers hear')
+                                ->description('Type a message for the computer voice to read, or use a recording. A recording takes priority. Use "Record by phone" at the top of this page, or upload an MP3 or WAV file.')
+                                ->schema([
+                                    Textarea::make('greeting')
+                                        ->rows(3)
+                                        ->placeholder(fn (): string => $this->defaults()->greetingText()),
+                                    $this->audioUpload('greeting'),
+                                    Toggle::make('menu_reads_options')
+                                        ->label('Read the menu options after the greeting')
+                                        ->helperText('Turn this off if your greeting already says the options, like "To reach Rabbi Mendel press 1, to reach Mushky press 2, to leave a message press 0."')
+                                        ->columnSpanFull(),
+                                    Textarea::make('after_hours_message')->rows(2)->placeholder(fn (): string => $this->defaults()->afterHoursText()),
+                                    $this->audioUpload('after_hours'),
+                                    Textarea::make('shabbos_message')->rows(3)->placeholder(fn (): string => $this->defaults()->shabbosText()),
+                                    $this->audioUpload('shabbos'),
+                                    Textarea::make('voicemail_prompt')->rows(2)->placeholder('[Name] is not available. Please leave a message after the tone.'),
+                                    $this->audioUpload('voicemail'),
+                                    Textarea::make('whisper_message')->label('Announcement when you answer')->rows(2)->placeholder(fn (): string => $this->defaults()->whisperText()),
+                                    TextInput::make('tts_voice')
+                                        ->label('Computer voice')
+                                        ->placeholder('Provider default')
+                                        ->helperText('Optional voice name, for example Polly.Joanna (works with Twilio and Telnyx).'),
+                                ])
+                                ->columns(2),
+                        ]),
+                    Tab::make('Hours and Shabbos')
+                        ->schema([
+                            Section::make('Office hours')
+                                ->description('During these hours callers get the menu. Outside them they go to voicemail, or can press the emergency key if that is on.')
+                                ->schema(collect(self::DAYS)->map(fn (string $label, string $day) => Grid::make(3)->schema([
+                                    Toggle::make("hours.{$day}.open")->label($label)->inline(false)->live(),
+                                    TimePicker::make("hours.{$day}.from")->label('From')->seconds(false)
+                                        ->visible(fn (Get $get): bool => (bool) $get("hours.{$day}.open")),
+                                    TimePicker::make("hours.{$day}.to")->label('To')->seconds(false)
+                                        ->visible(fn (Get $get): bool => (bool) $get("hours.{$day}.open")),
+                                ]))->values()->all()),
+
+                            Section::make('Location and Shabbos')
+                                ->description('Used for office hours and for candle lighting and havdalah times.')
+                                ->schema([
+                                    TextInput::make('location_lookup')
+                                        ->label('ZIP code or city')
+                                        ->placeholder('11213 or Brooklyn, NY')
+                                        ->helperText(fn (Get $get): string => filled($get('location_name')) ? "Using {$get('location_name')}." : 'Type a ZIP code or "City, State", then press the search button.')
+                                        ->dehydrated(false)
+                                        ->columnSpanFull()
+                                        ->suffixAction(
+                                            Action::make('lookUpLocation')
+                                                ->icon('heroicon-o-magnifying-glass')
+                                                ->label('Look up')
+                                                ->action(function (?string $state, Set $set): void {
+                                                    try {
+                                                        $place = app(Geocoder::class)->lookup((string) $state);
+                                                    } catch (Throwable $exception) {
+                                                        report($exception);
+                                                        Notification::make()->danger()->title('The location lookup is not responding. Try again, or enter coordinates below.')->send();
+
+                                                        return;
+                                                    }
+
+                                                    if (! $place) {
+                                                        Notification::make()->warning()->title('No place found.')->body('Try a 5-digit ZIP code, or "City, State" like "Brooklyn, NY".')->send();
+
+                                                        return;
+                                                    }
+
+                                                    $set('latitude', $place['latitude']);
+                                                    $set('longitude', $place['longitude']);
+                                                    $set('timezone', $place['timezone']);
+                                                    $set('in_israel', $place['in_israel']);
+                                                    $set('location_name', $place['label']);
+                                                    Notification::make()->success()->title("Found {$place['label']}.")->body('Press Save to keep it.')->send();
+                                                }),
+                                        ),
+                                    Hidden::make('location_name'),
+                                    Select::make('timezone')
+                                        ->options(fn (): array => array_combine(timezone_identifiers_list(), timezone_identifiers_list()))
+                                        ->searchable()
+                                        ->required(),
+                                    Toggle::make('in_israel')->label('In Israel (one day of Yom Tov)'),
+                                    TextInput::make('latitude')->numeric()->minValue(-90)->maxValue(90)->placeholder('37.9358')->helperText('Filled in by the lookup. Adjust only if you need to.'),
+                                    TextInput::make('longitude')->numeric()->minValue(-180)->maxValue(180)->placeholder('-122.3478'),
+                                    Toggle::make('shabbos_mode')
+                                        ->label('Closed on Shabbos and Yom Tov')
+                                        ->helperText('From candle lighting until havdalah, callers hear the Shabbos message.')
+                                        ->live()
+                                        ->columnSpanFull(),
+                                    TextInput::make('candle_lighting_minutes')
+                                        ->label('Candle lighting (minutes before sunset)')
+                                        ->numeric()->minValue(0)->maxValue(60)->required()
+                                        ->visible(fn (Get $get): bool => (bool) $get('shabbos_mode')),
+                                    TextInput::make('havdalah_minutes')
+                                        ->label('Havdalah (minutes after sunset)')
+                                        ->helperText('Leave blank to use nightfall at 8.5°.')
+                                        ->numeric()->minValue(0)->maxValue(120)
+                                        ->visible(fn (Get $get): bool => (bool) $get('shabbos_mode')),
+                                ])
+                                ->columns(2),
+
+                            Section::make('After-hours emergency line')
+                                ->description('Outside office hours, callers can press a key to ring someone instead of leaving a message. Not used on Shabbos and Yom Tov.')
+                                ->schema([
+                                    Toggle::make('emergency_enabled')
+                                        ->label('Offer an emergency key after hours')
+                                        ->live()
+                                        ->columnSpanFull(),
+                                    Select::make('emergency_digit')
+                                        ->label('Emergency key')
+                                        ->options(array_combine(range(0, 9), array_map('strval', range(0, 9))))
+                                        ->required()
+                                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
+                                    TextInput::make('emergency_phone')
+                                        ->label('Ring this number')
+                                        ->tel()
+                                        ->placeholder('510-555-1234')
+                                        ->helperText('Never shown or read to callers. If nobody presses 1 to accept, the caller goes to voicemail.')
+                                        ->required(fn (Get $get): bool => (bool) $get('emergency_enabled'))
+                                        ->formatStateUsing(fn (?string $state): string => PhoneNumber::display($state))
+                                        ->dehydrateStateUsing(fn (?string $state): ?string => PhoneNumber::toE164($state))
+                                        ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                            if (filled($value) && PhoneNumber::toE164((string) $value) === null) {
+                                                $fail('Enter a valid phone number.');
+                                            }
+                                        })
+                                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
+                                    Textarea::make('emergency_prompt')
+                                        ->label('What callers hear after the after-hours message')
+                                        ->rows(2)
+                                        ->placeholder(fn (Get $get): string => 'If this is an emergency, press '.($get('emergency_digit') ?? 9).'. Otherwise, stay on the line to leave a message.')
+                                        ->columnSpanFull()
+                                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
+                                ])
+                                ->columns(2),
+
+                        ]),
+                    Tab::make('Texting')
+                        ->schema([
+                            Section::make('Texting')
+                                ->schema([
+                                    Toggle::make('sms_outbound_enabled')
+                                        ->label('Allow replies from this number')
+                                        ->helperText(fn (): string => 'Keep this off until '.$this->tenant->telephony()->name().' approves texting registration (A2P 10DLC) for this number. Incoming texts reach the inbox either way.')
+                                        ->live(),
+                                    Toggle::make('missed_call_text_enabled')
+                                        ->label('Text callers back when nobody answers')
+                                        ->helperText('Once a day at most per caller, US and Canadian cell numbers only. On Shabbos and Yom Tov the text waits until after havdalah.')
+                                        ->disabled(fn (Get $get): bool => ! $get('sms_outbound_enabled'))
+                                        ->live(),
+                                    Textarea::make('missed_call_text')
+                                        ->label('Text they receive')
+                                        ->placeholder(fn (): string => (clone $this->tenant)->forceFill(['missed_call_text' => null])->missedCallText())
+                                        ->helperText('Leave blank to use the message shown. Keep "Reply STOP to opt out" so carriers don\'t block it.')
+                                        ->rows(2)
+                                        ->maxLength(320)
+                                        ->visible(fn (Get $get): bool => (bool) $get('missed_call_text_enabled')),
+                                ]),
+
+                        ]),
+                    Tab::make('CRM')
+                        ->schema([
+                            Section::make('CRM')
+                                ->description('Texts, voicemails and calls are logged as activities on the matching contact.')
+                                ->schema([
+                                    Select::make('crm_driver')
+                                        ->label('CRM')
+                                        ->options(self::CRMS)
+                                        ->placeholder('None')
+                                        ->helperText(function (): ?string {
+                                            $kept = collect(self::CRMS)->filter(fn (string $label, string $driver): bool => $driver !== $this->tenant->crm_driver && $this->tenant->crmSettingsFor($driver) !== [])->values();
+
+                                            return $kept->isEmpty() ? null : 'Your '.$kept->join(' and ').' login is saved for when you switch back.';
+                                        })
+                                        ->hintAction(
+                                            Action::make('forgetCrm')
+                                                ->label(fn (Get $get): string => 'Remove saved '.(self::CRMS[$get('crm_driver')] ?? 'CRM').' login')
+                                                ->color('danger')
+                                                ->requiresConfirmation()
+                                                ->modalDescription(fn (Get $get): string => $get('crm_driver') === $this->tenant->crm_driver
+                                                    ? 'This disconnects the CRM. Nothing more will be logged to it until you enter its login again.'
+                                                    : 'You will need to enter its login again to switch back to it.')
+                                                ->visible(fn (Get $get): bool => $this->tenant->crmSettingsFor($get('crm_driver')) !== [])
+                                                ->action(function (Get $get, Set $set): void {
+                                                    $driver = $get('crm_driver');
+                                                    $this->tenant->forgetCrm($driver);
+                                                    $this->fillCrmFields($set, $this->tenant->crm_driver);
+                                                    Notification::make()->success()->title('Removed the saved '.self::CRMS[$driver].' login.')->send();
+                                                }),
+                                        )
+                                        ->afterStateUpdated(fn (?string $state, Set $set) => $this->fillCrmFields($set, $state))
+                                        ->live(),
+                                    TextInput::make('crm_url')
+                                        ->label(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'My Domain URL' : 'Site address')
+                                        ->placeholder(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'https://yourorg.my.salesforce.com' : 'https://www.example.org')
+                                        ->helperText(fn (Get $get): string => $get('crm_driver') === 'salesforce'
+                                            ? 'In Salesforce Setup, search for My Domain and copy the current My Domain URL.'
+                                            : 'The address of the website CiviCRM runs on.')
+                                        ->url()
+                                        ->required(fn (Get $get): bool => filled($get('crm_driver')))
+                                        ->visible(fn (Get $get): bool => filled($get('crm_driver'))),
+                                    TextInput::make('crm_client_id')
+                                        ->label('Consumer key')
+                                        ->helperText('From an External Client App with OAuth on, the client credentials flow enabled, and a run-as user who can read contacts and create tasks.')
+                                        ->required(fn (Get $get): bool => $get('crm_driver') === 'salesforce')
+                                        ->visible(fn (Get $get): bool => $get('crm_driver') === 'salesforce'),
+                                    TextInput::make('crm_api_key')
+                                        ->label(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'Consumer secret' : 'API key')
+                                        ->password()
+                                        ->placeholder(fn (Get $get): string => filled($this->tenant->crmSettingsFor($get('crm_driver'))['crm_api_key'] ?? null) ? 'Saved. Leave blank to keep it.' : '')
+                                        ->helperText(fn (Get $get): string => $get('crm_driver') === 'salesforce'
+                                            ? 'From the same app, under its OAuth settings.'
+                                            : 'From the CiviCRM contact of the user the app acts as. That user needs the "authenticate with api key" permission.')
+                                        ->dehydrated(fn (?string $state): bool => filled($state))
+                                        ->visible(fn (Get $get): bool => filled($get('crm_driver'))),
+                                    TextInput::make('crm_source_contact_id')
+                                        ->label(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'Assign activities to' : 'Organization contact ID')
+                                        ->placeholder(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? '005…' : '')
+                                        ->helperText(fn (Get $get): string => $get('crm_driver') === 'salesforce'
+                                            ? 'Optional. A Salesforce user ID (starts with 005). Leave blank to assign them to the app\'s run-as user.'
+                                            : 'Activities are recorded between this contact (usually your organization) and the person.')
+                                        ->numeric(fn (Get $get): bool => $get('crm_driver') !== 'salesforce')
+                                        ->regex(fn (Get $get): ?string => $get('crm_driver') === 'salesforce' ? '/^005[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$/' : null)
+                                        ->visible(fn (Get $get): bool => filled($get('crm_driver'))),
+                                    TextInput::make('crm_do_not_text_field')
+                                        ->label('Do-not-text field')
+                                        ->placeholder('Do_Not_Text__c')
+                                        ->helperText('Optional. The API name of a checkbox field on Contact (and Lead) to tick when someone texts STOP. Salesforce has no standard one, so create it first. Leave blank to skip.')
+                                        ->regex('/^[A-Za-z][A-Za-z0-9_]*$/')
+                                        ->visible(fn (Get $get): bool => $get('crm_driver') === 'salesforce'),
+                                ])
+                                ->columns(2),
+
+                        ]),
                 ]),
-
-            Section::make('Phone provider')
-                ->description('Your own Twilio or Telnyx account. Calls and texts are billed by the provider to that account.')
-                ->schema([
-                    Select::make('telephony_provider')
-                        ->label('Provider')
-                        ->options(TelephonyManager::PROVIDERS)
-                        ->helperText(fn (Get $get): ?string => $get('telephony_provider') !== $this->tenant->telephony_provider
-                            ? 'Save to switch. Turn off the phone menu and texting inbox first.'
-                            : null)
-                        ->required()
-                        ->live(),
-                    TextInput::make('twilio_account_sid')
-                        ->label('Account SID')
-                        ->placeholder('AC…')
-                        ->helperText('Find the Account SID and Auth Token on the Twilio console home page.')
-                        ->regex('/^AC[0-9a-f]{32}$/')
-                        ->live(onBlur: true)
-                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TwilioProvider::KEY),
-                    TextInput::make('twilio_auth_token')
-                        ->label('Auth Token')
-                        ->password()
-                        ->placeholder(fn (): string => $this->tenant->twilio_auth_token ? 'Saved. Leave blank to keep it.' : '')
-                        ->dehydrated(fn (?string $state): bool => filled($state))
-                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TwilioProvider::KEY),
-                    Select::make('twilio_number_sid')
-                        ->label('Phone number')
-                        ->helperText('Save your SID and token first, then pick the number this menu answers.')
-                        ->options(fn (): array => $this->numberOptions(TwilioProvider::KEY))
-                        ->searchable()
-                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TwilioProvider::KEY),
-                    TextInput::make('telnyx_api_key')
-                        ->label('API key')
-                        ->password()
-                        ->placeholder(fn (): string => $this->tenant->telnyx_api_key ? 'Saved. Leave blank to keep it.' : 'KEY…')
-                        ->helperText('In the Telnyx portal: Account settings → Keys & Credentials → API Keys → Create API Key.')
-                        ->dehydrated(fn (?string $state): bool => filled($state))
-                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TelnyxProvider::KEY),
-                    TextInput::make('telnyx_public_key')
-                        ->label('Public key')
-                        ->helperText('On the same Keys & Credentials page, under Public Key. Used to check that calls and texts really come from Telnyx.')
-                        ->regex('/^[A-Za-z0-9+\/]{43}=$/')
-                        ->validationMessages(['regex' => 'Paste the whole public key (44 characters, ending in =).'])
-                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TelnyxProvider::KEY),
-                    Select::make('telnyx_number_id')
-                        ->label('Phone number')
-                        ->helperText('Save your API key and public key first, then pick the number this menu answers.')
-                        ->options(fn (): array => $this->numberOptions(TelnyxProvider::KEY))
-                        ->searchable()
-                        ->visible(fn (Get $get): bool => $get('telephony_provider') === TelnyxProvider::KEY),
-                ])
-                ->columns(1),
-
-            Section::make('Texting')
-                ->schema([
-                    Toggle::make('sms_outbound_enabled')
-                        ->label('Allow replies from this number')
-                        ->helperText(fn (): string => 'Keep this off until '.$this->tenant->telephony()->name().' approves texting registration (A2P 10DLC) for this number. Incoming texts reach the inbox either way.')
-                        ->live(),
-                    Toggle::make('missed_call_text_enabled')
-                        ->label('Text callers back when nobody answers')
-                        ->helperText('Once a day at most per caller, US and Canadian cell numbers only. On Shabbos and Yom Tov the text waits until after havdalah.')
-                        ->disabled(fn (Get $get): bool => ! $get('sms_outbound_enabled'))
-                        ->live(),
-                    Textarea::make('missed_call_text')
-                        ->label('Text they receive')
-                        ->placeholder(fn (): string => (clone $this->tenant)->forceFill(['missed_call_text' => null])->missedCallText())
-                        ->helperText('Leave blank to use the message shown. Keep "Reply STOP to opt out" so carriers don\'t block it.')
-                        ->rows(2)
-                        ->maxLength(320)
-                        ->visible(fn (Get $get): bool => (bool) $get('missed_call_text_enabled')),
-                ]),
-
-            Section::make('CRM')
-                ->description('Texts, voicemails and calls are logged as activities on the matching contact.')
-                ->schema([
-                    Select::make('crm_driver')
-                        ->label('CRM')
-                        ->options(self::CRMS)
-                        ->placeholder('None')
-                        ->helperText(function (): ?string {
-                            $kept = collect(self::CRMS)->filter(fn (string $label, string $driver): bool => $driver !== $this->tenant->crm_driver && $this->tenant->crmSettingsFor($driver) !== [])->values();
-
-                            return $kept->isEmpty() ? null : 'Your '.$kept->join(' and ').' login is saved for when you switch back.';
-                        })
-                        ->hintAction(
-                            Action::make('forgetCrm')
-                                ->label(fn (Get $get): string => 'Remove saved '.(self::CRMS[$get('crm_driver')] ?? 'CRM').' login')
-                                ->color('danger')
-                                ->requiresConfirmation()
-                                ->modalDescription(fn (Get $get): string => $get('crm_driver') === $this->tenant->crm_driver
-                                    ? 'This disconnects the CRM. Nothing more will be logged to it until you enter its login again.'
-                                    : 'You will need to enter its login again to switch back to it.')
-                                ->visible(fn (Get $get): bool => $this->tenant->crmSettingsFor($get('crm_driver')) !== [])
-                                ->action(function (Get $get, Set $set): void {
-                                    $driver = $get('crm_driver');
-                                    $this->tenant->forgetCrm($driver);
-                                    $this->fillCrmFields($set, $this->tenant->crm_driver);
-                                    Notification::make()->success()->title('Removed the saved '.self::CRMS[$driver].' login.')->send();
-                                }),
-                        )
-                        ->afterStateUpdated(fn (?string $state, Set $set) => $this->fillCrmFields($set, $state))
-                        ->live(),
-                    TextInput::make('crm_url')
-                        ->label(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'My Domain URL' : 'Site address')
-                        ->placeholder(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'https://yourorg.my.salesforce.com' : 'https://www.example.org')
-                        ->helperText(fn (Get $get): string => $get('crm_driver') === 'salesforce'
-                            ? 'In Salesforce Setup, search for My Domain and copy the current My Domain URL.'
-                            : 'The address of the website CiviCRM runs on.')
-                        ->url()
-                        ->required(fn (Get $get): bool => filled($get('crm_driver')))
-                        ->visible(fn (Get $get): bool => filled($get('crm_driver'))),
-                    TextInput::make('crm_client_id')
-                        ->label('Consumer key')
-                        ->helperText('From an External Client App with OAuth on, the client credentials flow enabled, and a run-as user who can read contacts and create tasks.')
-                        ->required(fn (Get $get): bool => $get('crm_driver') === 'salesforce')
-                        ->visible(fn (Get $get): bool => $get('crm_driver') === 'salesforce'),
-                    TextInput::make('crm_api_key')
-                        ->label(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'Consumer secret' : 'API key')
-                        ->password()
-                        ->placeholder(fn (Get $get): string => filled($this->tenant->crmSettingsFor($get('crm_driver'))['crm_api_key'] ?? null) ? 'Saved. Leave blank to keep it.' : '')
-                        ->helperText(fn (Get $get): string => $get('crm_driver') === 'salesforce'
-                            ? 'From the same app, under its OAuth settings.'
-                            : 'From the CiviCRM contact of the user the app acts as. That user needs the "authenticate with api key" permission.')
-                        ->dehydrated(fn (?string $state): bool => filled($state))
-                        ->visible(fn (Get $get): bool => filled($get('crm_driver'))),
-                    TextInput::make('crm_source_contact_id')
-                        ->label(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? 'Assign activities to' : 'Organization contact ID')
-                        ->placeholder(fn (Get $get): string => $get('crm_driver') === 'salesforce' ? '005…' : '')
-                        ->helperText(fn (Get $get): string => $get('crm_driver') === 'salesforce'
-                            ? 'Optional. A Salesforce user ID (starts with 005). Leave blank to assign them to the app\'s run-as user.'
-                            : 'Activities are recorded between this contact (usually your organization) and the person.')
-                        ->numeric(fn (Get $get): bool => $get('crm_driver') !== 'salesforce')
-                        ->regex(fn (Get $get): ?string => $get('crm_driver') === 'salesforce' ? '/^005[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$/' : null)
-                        ->visible(fn (Get $get): bool => filled($get('crm_driver'))),
-                    TextInput::make('crm_do_not_text_field')
-                        ->label('Do-not-text field')
-                        ->placeholder('Do_Not_Text__c')
-                        ->helperText('Optional. The API name of a checkbox field on Contact (and Lead) to tick when someone texts STOP. Salesforce has no standard one, so create it first. Leave blank to skip.')
-                        ->regex('/^[A-Za-z][A-Za-z0-9_]*$/')
-                        ->visible(fn (Get $get): bool => $get('crm_driver') === 'salesforce'),
-                ])
-                ->columns(2),
-
-            Section::make('Location and Shabbos')
-                ->description('Used for office hours and for candle lighting and havdalah times.')
-                ->schema([
-                    TextInput::make('location_lookup')
-                        ->label('ZIP code or city')
-                        ->placeholder('11213 or Brooklyn, NY')
-                        ->helperText(fn (Get $get): string => filled($get('location_name')) ? "Using {$get('location_name')}." : 'Type a ZIP code or "City, State", then press the search button.')
-                        ->dehydrated(false)
-                        ->columnSpanFull()
-                        ->suffixAction(
-                            Action::make('lookUpLocation')
-                                ->icon('heroicon-o-magnifying-glass')
-                                ->label('Look up')
-                                ->action(function (?string $state, Set $set): void {
-                                    try {
-                                        $place = app(Geocoder::class)->lookup((string) $state);
-                                    } catch (Throwable $exception) {
-                                        report($exception);
-                                        Notification::make()->danger()->title('The location lookup is not responding. Try again, or enter coordinates below.')->send();
-
-                                        return;
-                                    }
-
-                                    if (! $place) {
-                                        Notification::make()->warning()->title('No place found.')->body('Try a 5-digit ZIP code, or "City, State" like "Brooklyn, NY".')->send();
-
-                                        return;
-                                    }
-
-                                    $set('latitude', $place['latitude']);
-                                    $set('longitude', $place['longitude']);
-                                    $set('timezone', $place['timezone']);
-                                    $set('in_israel', $place['in_israel']);
-                                    $set('location_name', $place['label']);
-                                    Notification::make()->success()->title("Found {$place['label']}.")->body('Press Save to keep it.')->send();
-                                }),
-                        ),
-                    Hidden::make('location_name'),
-                    Select::make('timezone')
-                        ->options(fn (): array => array_combine(timezone_identifiers_list(), timezone_identifiers_list()))
-                        ->searchable()
-                        ->required(),
-                    Toggle::make('in_israel')->label('In Israel (one day of Yom Tov)'),
-                    TextInput::make('latitude')->numeric()->minValue(-90)->maxValue(90)->placeholder('37.9358')->helperText('Filled in by the lookup. Adjust only if you need to.'),
-                    TextInput::make('longitude')->numeric()->minValue(-180)->maxValue(180)->placeholder('-122.3478'),
-                    Toggle::make('shabbos_mode')
-                        ->label('Closed on Shabbos and Yom Tov')
-                        ->helperText('From candle lighting until havdalah, callers hear the Shabbos message.')
-                        ->live()
-                        ->columnSpanFull(),
-                    TextInput::make('candle_lighting_minutes')
-                        ->label('Candle lighting (minutes before sunset)')
-                        ->numeric()->minValue(0)->maxValue(60)->required()
-                        ->visible(fn (Get $get): bool => (bool) $get('shabbos_mode')),
-                    TextInput::make('havdalah_minutes')
-                        ->label('Havdalah (minutes after sunset)')
-                        ->helperText('Leave blank to use nightfall at 8.5°.')
-                        ->numeric()->minValue(0)->maxValue(120)
-                        ->visible(fn (Get $get): bool => (bool) $get('shabbos_mode')),
-                ])
-                ->columns(2),
-
-            Section::make('Office hours')
-                ->description('During these hours callers get the menu. Outside them they go to voicemail, or can press the emergency key if that is on.')
-                ->schema(collect(self::DAYS)->map(fn (string $label, string $day) => Grid::make(3)->schema([
-                    Toggle::make("hours.{$day}.open")->label($label)->inline(false)->live(),
-                    TimePicker::make("hours.{$day}.from")->label('From')->seconds(false)
-                        ->visible(fn (Get $get): bool => (bool) $get("hours.{$day}.open")),
-                    TimePicker::make("hours.{$day}.to")->label('To')->seconds(false)
-                        ->visible(fn (Get $get): bool => (bool) $get("hours.{$day}.open")),
-                ]))->values()->all()),
-
-            Section::make('After-hours emergency line')
-                ->description('Outside office hours, callers can press a key to ring someone instead of leaving a message. Not used on Shabbos and Yom Tov.')
-                ->schema([
-                    Toggle::make('emergency_enabled')
-                        ->label('Offer an emergency key after hours')
-                        ->live()
-                        ->columnSpanFull(),
-                    Select::make('emergency_digit')
-                        ->label('Emergency key')
-                        ->options(array_combine(range(0, 9), array_map('strval', range(0, 9))))
-                        ->required()
-                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
-                    TextInput::make('emergency_phone')
-                        ->label('Ring this number')
-                        ->tel()
-                        ->placeholder('510-555-1234')
-                        ->helperText('Never shown or read to callers. If nobody presses 1 to accept, the caller goes to voicemail.')
-                        ->required(fn (Get $get): bool => (bool) $get('emergency_enabled'))
-                        ->formatStateUsing(fn (?string $state): string => PhoneNumber::display($state))
-                        ->dehydrateStateUsing(fn (?string $state): ?string => PhoneNumber::toE164($state))
-                        ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                            if (filled($value) && PhoneNumber::toE164((string) $value) === null) {
-                                $fail('Enter a valid phone number.');
-                            }
-                        })
-                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
-                    Textarea::make('emergency_prompt')
-                        ->label('What callers hear after the after-hours message')
-                        ->rows(2)
-                        ->placeholder(fn (Get $get): string => 'If this is an emergency, press '.($get('emergency_digit') ?? 9).'. Otherwise, stay on the line to leave a message.')
-                        ->columnSpanFull()
-                        ->visible(fn (Get $get): bool => (bool) $get('emergency_enabled')),
-                ])
-                ->columns(2),
-
-            Section::make('Forwarded calls')
-                ->schema([
-                    Radio::make('caller_id_mode')
-                        ->label('Caller ID shown on your phone')
-                        ->options([
-                            'caller' => "The caller's number",
-                            'org' => "This organization's number",
-                        ])
-                        ->helperText('Either way, you hear the announcement and press 1 to accept, so you always know it is an organization call.')
-                        ->required(),
-                    Select::make('voicemail_digit')
-                        ->label('Voicemail key')
-                        ->options(array_combine(range(0, 9), array_map('strval', range(0, 9))))
-                        ->helperText('Callers press this to leave a message. Menu keys for people are set under Phone menu.')
-                        ->required()
-                        ->notIn(fn (): array => [...$this->tenant->extensions()->pluck('digit')->all(), ...($this->tenant->donate_digit !== null ? [$this->tenant->donate_digit] : [])])
-                        ->validationMessages(['not_in' => 'That key is already used in the phone menu.']),
-                    TextInput::make('ring_timeout')
-                        ->label('Ring for (seconds) before voicemail')
-                        ->helperText('Keep this shorter than your cell carrier\'s voicemail pickup, usually about 25 seconds.')
-                        ->numeric()->minValue(10)->maxValue(60)->required(),
-                    TextInput::make('voicemail_max_seconds')
-                        ->label('Longest voicemail (seconds)')
-                        ->numeric()->minValue(30)->maxValue(600)->required(),
-                    Toggle::make('transcribe_voicemails')
-                        ->label('Transcribe voicemails')
-                        ->helperText(fn (Get $get): string => $get('telephony_provider') === TelnyxProvider::KEY
-                            ? 'Shows the words of each message in alerts, the inbox and the CRM. Telnyx bills transcription per minute on your Telnyx account.'
-                            : 'Shows the words of each message in alerts, the inbox and the CRM. Twilio bills about 5¢ a minute on your Twilio account, and only transcribes English messages under two minutes.')
-                        ->columnSpanFull(),
-                ])
-                ->columns(2),
-
-            Section::make('What callers hear')
-                ->description('Type a message for the computer voice to read, or use a recording. A recording takes priority. Use "Record by phone" at the top of this page, or upload an MP3 or WAV file.')
-                ->schema([
-                    Textarea::make('greeting')
-                        ->rows(3)
-                        ->placeholder(fn (): string => $this->defaults()->greetingText()),
-                    $this->audioUpload('greeting'),
-                    Toggle::make('menu_reads_options')
-                        ->label('Read the menu options after the greeting')
-                        ->helperText('Turn this off if your greeting already says the options, like "To reach Rabbi Mendel press 1, to reach Mushky press 2, to leave a message press 0."')
-                        ->columnSpanFull(),
-                    Textarea::make('after_hours_message')->rows(2)->placeholder(fn (): string => $this->defaults()->afterHoursText()),
-                    $this->audioUpload('after_hours'),
-                    Textarea::make('shabbos_message')->rows(3)->placeholder(fn (): string => $this->defaults()->shabbosText()),
-                    $this->audioUpload('shabbos'),
-                    Textarea::make('voicemail_prompt')->rows(2)->placeholder('[Name] is not available. Please leave a message after the tone.'),
-                    $this->audioUpload('voicemail'),
-                    Textarea::make('whisper_message')->label('Announcement when you answer')->rows(2)->placeholder(fn (): string => $this->defaults()->whisperText()),
-                    TextInput::make('tts_voice')
-                        ->label('Computer voice')
-                        ->placeholder('Provider default')
-                        ->helperText('Optional voice name, for example Polly.Joanna (works with Twilio and Telnyx).'),
-                ])
-                ->columns(2),
         ]);
     }
 
@@ -510,9 +532,9 @@ class EditOrganization extends EditTenantProfile
         return [
             Action::make('status')
                 ->label(fn (): string => match (app(LineSchedule::class)->statusAt($this->tenant)) {
-                    LineStatus::Open => 'Right now: menu',
-                    LineStatus::AfterHours => 'Right now: after hours',
-                    LineStatus::Shabbos => 'Right now: Shabbos message',
+                    LineStatus::Open => 'Right now, callers hear the menu',
+                    LineStatus::AfterHours => 'Right now, callers hear the after-hours message',
+                    LineStatus::Shabbos => 'Right now, callers hear the Shabbos message',
                 })
                 ->color('gray')
                 ->disabled(),

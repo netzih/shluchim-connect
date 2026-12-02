@@ -22,6 +22,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use UnitEnum;
 
 /**
  * Who can use the organization's inbox and settings. Admins add, change and remove staff and admins; only owners manage owners.
@@ -43,6 +44,8 @@ class Team extends Page implements HasTable
     ];
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Set up';
 
     protected static ?string $navigationLabel = 'Team';
 
