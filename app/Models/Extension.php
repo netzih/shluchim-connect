@@ -10,11 +10,26 @@ class Extension extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['organization_id', 'digit', 'name', 'phone', 'enabled'];
+    protected $fillable = ['organization_id', 'digit', 'name', 'phone', 'also_ring', 'enabled'];
 
     protected function casts(): array
     {
-        return ['enabled' => 'boolean', 'digit' => 'integer'];
+        return ['enabled' => 'boolean', 'digit' => 'integer', 'also_ring' => 'array'];
+    }
+
+    /**
+     * Most phones one menu key can ring at once. Twilio dials up to ten numbers together.
+     */
+    public const MAX_PHONES = 10;
+
+    /**
+     * Every phone this menu key rings at the same time: the main one, then the others in the group.
+     *
+     * @return list<string>
+     */
+    public function phonesToRing(): array
+    {
+        return array_values(array_unique(array_filter([$this->phone, ...($this->also_ring ?? [])])));
     }
 
     public function organization(): BelongsTo

@@ -120,9 +120,12 @@ class VoiceController extends Controller
             'callerId' => $this->callerIdFor($request, $organization),
             'answerOnBridge' => 'true',
         ]);
-        $dial->number($extension->phone, [
-            'url' => $this->url('whisper', $organization, ['call' => $call->id]),
-        ]);
+        // Every phone in a ring group rings together; the first person to press 1 gets the call.
+        foreach ($extension->phonesToRing() as $phone) {
+            $dial->number($phone, [
+                'url' => $this->url('whisper', $organization, ['call' => $call->id]),
+            ]);
+        }
 
         return $this->twiml($response);
     }

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Voicemail;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -63,6 +64,19 @@ class AdminPanelTest extends TestCase
         $this->assertStringContainsString('Calls.json', $twilio->requests[0]['url']);
         $this->assertSame('+15105550110', $twilio->requests[0]['data']['To']);
         $this->assertStringContainsString('/voice/preview?as=after_hours', $twilio->requests[0]['data']['Url']);
+    }
+
+    public function test_owner_can_make_a_menu_option_ring_several_phones(): void
+    {
+        $undoRepeaterFake = Repeater::fake();
+
+        Livewire::test(CreateExtension::class)
+            ->fillForm(['digit' => 3, 'name' => 'the office', 'phone' => '510-555-3121', 'also_ring' => [['phone' => '510-555-3122'], ['phone' => '(510) 555-3123']], 'enabled' => true])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $undoRepeaterFake();
+        $this->assertSame(['+15105553122', '+15105553123'], Extension::where('digit', 3)->sole()->also_ring);
     }
 
     public function test_owner_can_save_office_hours(): void

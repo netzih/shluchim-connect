@@ -247,6 +247,18 @@ class VoiceFlowTest extends TestCase
         $this->assertSame($this->rabbi->id, Call::first()->extension_id);
     }
 
+    public function test_a_ring_group_rings_every_phone_at_once_each_with_the_whisper(): void
+    {
+        $this->at('2026-11-23 10:00');
+        $this->rabbi->update(['also_ring' => ['+15105550002', '+15105550003']]);
+
+        $response = $this->twilioPost('menu', ['Digits' => '1'])->assertSee('<Dial', false);
+
+        $this->assertSame(3, substr_count($response->getContent(), '<Number'));
+        $this->assertSame(3, substr_count($response->getContent(), '/voice/whisper'));
+        $response->assertSee('+15105550001')->assertSee('+15105550002')->assertSee('+15105550003');
+    }
+
     public function test_caller_id_can_show_the_organization_number(): void
     {
         $this->organization->update(['caller_id_mode' => 'org']);

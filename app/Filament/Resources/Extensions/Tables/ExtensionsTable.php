@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Extensions\Tables;
 
+use App\Models\Extension;
 use App\Support\PhoneNumber;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -19,8 +20,9 @@ class ExtensionsTable
                 TextColumn::make('digit')->label('Key'),
                 TextColumn::make('name'),
                 TextColumn::make('phone')
-                    ->label('Forwards to')
-                    ->formatStateUsing(fn (?string $state): string => PhoneNumber::display($state)),
+                    ->label('Rings')
+                    ->formatStateUsing(fn (?string $state, Extension $record): string => PhoneNumber::display($state)
+                        .(count($record->also_ring ?? []) ? ' and '.count($record->also_ring).' more' : '')),
                 ToggleColumn::make('enabled')->label('In the menu'),
             ])
             ->recordActions([

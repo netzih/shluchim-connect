@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Extensions\Schemas;
 
+use App\Models\Extension;
 use App\Support\PhoneNumber;
 use Closure;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -49,6 +51,26 @@ class ExtensionForm
                             $fail('Enter a valid phone number.');
                         }
                     }),
+                Repeater::make('also_ring')
+                    ->label('Also ring')
+                    ->helperText('Make this a ring group: these phones ring at the same time, and whoever presses 1 first gets the call.')
+                    ->simple(
+                        TextInput::make('phone')
+                            ->tel()
+                            ->placeholder('510-555-5678')
+                            ->required()
+                            ->formatStateUsing(fn (?string $state): string => PhoneNumber::display($state))
+                            ->dehydrateStateUsing(fn (?string $state): ?string => PhoneNumber::toE164($state))
+                            ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                if (PhoneNumber::toE164((string) $value) === null) {
+                                    $fail('Enter a valid phone number.');
+                                }
+                            }),
+                    )
+                    ->addActionLabel('Add a phone')
+                    ->maxItems(Extension::MAX_PHONES - 1)
+                    ->defaultItems(0)
+                    ->reorderable(false),
                 Toggle::make('enabled')
                     ->label('In the menu')
                     ->default(true),
