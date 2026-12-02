@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Voicemail;
+use App\Services\MessageSender;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -175,6 +176,48 @@ class InboxApiTest extends TestCase
         $this->postJson($this->api('conversations.reply', ['conversation' => $this->conversation->id]), ['body' => 'Hi'])
             ->assertStatus(409)
             ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'STOP'));
+    }
+
+    public function test_texts_and_voicemails_wait_for_a_reply_until_staff_answer(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->organization->update(['sms_outbound_enabled' => true]);
+        $this->app->instance(HttpClient::class, new FakeTwilioHttpClient(['Messages.json' => ['sid' => 'SMout1', 'status' => 'queued']]));
+        $answered = Conversation::factory()->for($this->organization)->create();
+        $this->conversation->recordInbound('Is there a minyan tomorrow?');
+        $answered->recordInbound('Thanks!');
+
+        $this->postJson($this->api('conversations.reply', ['conversation' => $answered->id]), ['body' => 'You are welcome'])->assertCreated();
+
+        $this->getJson($this->api('conversations.index', ['status' => 'needs_reply']))
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $this->conversation->id)
+            ->assertJsonPath('data.0.needs_reply', true);
+        $this->getJson(route('api.v1.me'))->assertJsonPath('organizations.0.needs_reply', 1);
+    }
+
+    public function test_automatic_texts_and_gifts_do_not_change_whether_a_reply_is_needed(): void
+    {
+        $this->organization->update(['sms_outbound_enabled' => true]);
+        $this->app->instance(HttpClient::class, new FakeTwilioHttpClient(['Messages.json' => ['sid' => 'SMauto', 'status' => 'queued']]));
+        $this->conversation->recordInbound('GIVE 18');
+
+        app(MessageSender::class)->sendAutomated($this->conversation, 'Here is your link', 'give_link');
+        $this->assertTrue($this->conversation->fresh()->needsReply());
+
+        $giver = Conversation::factory()->for($this->organization)->create();
+        $giver->recordInbound('Donation $36', needsReply: false);
+        $this->assertFalse($giver->fresh()->needsReply());
+    }
+
+    public function test_archiving_clears_the_reply_reminder(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->conversation->recordInbound('Hello');
+
+        $this->patchJson($this->api('conversations.update', ['conversation' => $this->conversation->id]), ['status' => 'archived'])->assertOk();
+
+        $this->assertNull($this->conversation->fresh()->awaiting_reply_since);
     }
 
     public function test_reading_and_archiving(): void

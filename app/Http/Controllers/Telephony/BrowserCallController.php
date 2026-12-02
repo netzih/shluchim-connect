@@ -55,7 +55,7 @@ class BrowserCallController extends Controller
             ],
         );
 
-        $conversation->recordOutbound('📞 Outgoing call');
+        $conversation->recordOutbound('📞 Outgoing call', byStaff: true);
 
         $dial = $response->dial('', [
             'callerId' => $organization->phone_number,

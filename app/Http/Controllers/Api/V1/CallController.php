@@ -61,7 +61,7 @@ class CallController extends Controller
             return response()->json(['message' => $organization->telephony()->name().' could not place the call. Try again in a moment.'], 502);
         }
 
-        $conversation->recordOutbound('📞 Outgoing call');
+        $conversation->recordOutbound('📞 Outgoing call', byStaff: true);
 
         return response()->json([
             'call' => (new CallResource($call->load('user')))->resolve(),

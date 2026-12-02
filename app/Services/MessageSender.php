@@ -54,7 +54,7 @@ class MessageSender
             ...$attributes,
         ]);
 
-        $conversation->recordOutbound($body);
+        $conversation->recordOutbound($body, byStaff: isset($attributes['sent_by_user_id']));
         SyncMessageToCrm::dispatch($message);
 
         return $message;

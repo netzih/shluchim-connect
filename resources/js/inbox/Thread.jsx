@@ -303,7 +303,7 @@ function MessageBubble({ item, org }) {
 export default function Thread() {
     const { conversationId } = useParams();
     const navigate = useNavigate();
-    const { org, refreshList, placeCall, live, inboxChange } = useInbox();
+    const { org, refreshList, refreshMe, placeCall, live, inboxChange } = useInbox();
     const [data, setData] = useState(null);
     const [draft, setDraft] = useState('');
     const [sending, setSending] = useState(false);
@@ -368,6 +368,7 @@ export default function Thread() {
             setDraft('');
             setData(await api.conversation(org.slug, conversationId));
             refreshList();
+            refreshMe();
         } catch (e) {
             setError(e.message);
         } finally {
@@ -378,6 +379,7 @@ export default function Thread() {
     async function toggleArchive() {
         await api.setStatus(org.slug, conversationId, conversation.status === 'archived' ? 'open' : 'archived');
         refreshList();
+        refreshMe();
         navigate('/app');
     }
 

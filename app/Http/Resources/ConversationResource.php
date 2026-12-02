@@ -31,6 +31,7 @@ class ConversationResource extends JsonResource
             'last_activity_at' => $this->last_activity_at?->toIso8601String(),
             'last_preview' => $this->last_preview,
             'opted_out' => $this->isOptedOut(),
+            'needs_reply' => $this->needsReply(),
         ];
     }
 }

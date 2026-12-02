@@ -34,7 +34,7 @@ class ConversationController extends Controller
     public function index(Request $request, Organization $organization): AnonymousResourceCollection
     {
         $validated = $request->validate([
-            'status' => ['nullable', Rule::in(['open', 'archived'])],
+            'status' => ['nullable', Rule::in(['open', 'needs_reply', 'archived'])],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -43,7 +43,8 @@ class ConversationController extends Controller
 
         $conversations = $organization->conversations()
             ->with('organization')
-            ->where('status', $validated['status'] ?? 'open')
+            ->where('status', ($validated['status'] ?? 'open') === 'archived' ? 'archived' : 'open')
+            ->when(($validated['status'] ?? null) === 'needs_reply', fn ($query) => $query->whereNotNull('awaiting_reply_since'))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search, $digits) {
                 $query->where('contact_name', 'like', "%{$search}%")
                     ->orWhere('last_preview', 'like', "%{$search}%")
@@ -105,7 +106,7 @@ class ConversationController extends Controller
     {
         $validated = $request->validate(['status' => ['required', Rule::in(['open', 'archived'])]]);
 
-        $conversation->forceFill($validated + ($validated['status'] === 'archived' ? ['unread_count' => 0] : []))->save();
+        $conversation->forceFill($validated + ($validated['status'] === 'archived' ? ['unread_count' => 0, 'awaiting_reply_since' => null] : []))->save();
 
         return new ConversationResource($conversation->load('organization'));
     }

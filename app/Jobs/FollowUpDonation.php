@@ -34,7 +34,7 @@ class FollowUpDonation implements ShouldQueue
 
         // Later months of a monthly gift get their receipt, without a text or an unread conversation each month.
         if ($conversation && $donation->source !== 'monthly') {
-            $conversation->recordInbound("💝 Donation {$donation->amountForDisplay()}");
+            $conversation->recordInbound("💝 Donation {$donation->amountForDisplay()}", needsReply: false);
 
             if ($organization->sms_active && $organization->sms_outbound_enabled && ! $conversation->isOptedOut()) {
                 SendAutomatedText::dispatch(

@@ -74,9 +74,10 @@ export default function ConversationList() {
                         />
                     </label>
                 </div>
-                <div className="flex gap-1.5 px-4 py-3" role="tablist" aria-label="Show">
+                <div className="flex gap-1.5 overflow-x-auto px-4 py-3" role="tablist" aria-label="Show">
                     {[
                         ['open', 'Inbox'],
+                        ['needs_reply', org.needs_reply ? `Needs reply · ${org.needs_reply}` : 'Needs reply'],
                         ['archived', 'Archived'],
                     ].map(([value, label]) => (
                         <button
@@ -84,7 +85,7 @@ export default function ConversationList() {
                             role="tab"
                             aria-selected={status === value}
                             onClick={() => setStatus(value)}
-                            className={`rounded-full px-3.5 py-1.5 text-sm ${status === value ? 'bg-ink font-medium text-white' : 'bg-mist text-ink md:bg-transparent md:hover:bg-mist'}`}
+                            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm ${status === value ? 'bg-ink font-medium text-white' : 'bg-mist text-ink md:bg-transparent md:hover:bg-mist'}`}
                         >
                             {label}
                         </button>
@@ -108,7 +109,9 @@ export default function ConversationList() {
                 {conversations === null && <li className="p-6 text-center text-muted">Loading…</li>}
                 {conversations?.length === 0 && (
                     <li className="px-6 py-10 text-center text-[15px] text-muted">
-                        {search ? `Nothing matches "${search}".` : status === 'open' ? 'When someone texts or leaves a voicemail, it shows up here.' : 'Conversations you archive show up here.'}
+                        {search
+                            ? `Nothing matches "${search}".`
+                            : { open: 'When someone texts or leaves a voicemail, it shows up here.', needs_reply: 'Everyone has an answer. Nice work.', archived: 'Conversations you archive show up here.' }[status]}
                     </li>
                 )}
                 {conversations?.map((c) => {

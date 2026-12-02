@@ -37,6 +37,7 @@ class Conversation extends Model
             'crm_matched_at' => 'datetime',
             'last_activity_at' => 'datetime',
             'opted_out_at' => 'datetime',
+            'awaiting_reply_since' => 'datetime',
             'pending_gift_at' => 'datetime',
             'give_token_at' => 'datetime',
             'pending_gift_cents' => 'integer',
@@ -71,23 +72,34 @@ class Conversation extends Model
 
     /**
      * Records new inbound activity: bumps it to the top, marks it unread and reopens it if archived.
+     * A text or voicemail also waits for a reply; a gift doesn't.
      */
-    public function recordInbound(string $preview): void
+    public function recordInbound(string $preview, bool $needsReply = true): void
     {
         $this->forceFill([
             'status' => 'open',
             'unread_count' => $this->unread_count + 1,
             'last_activity_at' => now(),
             'last_preview' => Str::limit($preview, 120),
+            'awaiting_reply_since' => $needsReply ? ($this->awaiting_reply_since ?? now()) : $this->awaiting_reply_since,
         ])->save();
     }
 
-    public function recordOutbound(string $preview): void
+    /**
+     * Records something sent to this person. A text or call from a staff member answers them; an automatic text doesn't.
+     */
+    public function recordOutbound(string $preview, bool $byStaff = false): void
     {
         $this->forceFill([
             'last_activity_at' => now(),
             'last_preview' => Str::limit($preview, 120),
+            'awaiting_reply_since' => $byStaff ? null : $this->awaiting_reply_since,
         ])->save();
+    }
+
+    public function needsReply(): bool
+    {
+        return $this->status === 'open' && $this->awaiting_reply_since !== null;
     }
 
     /**

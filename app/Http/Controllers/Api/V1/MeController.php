@@ -36,6 +36,7 @@ class MeController extends Controller
                 'number' => PhoneNumber::display($organization->phone_number),
                 'can_reply' => $organization->sms_outbound_enabled,
                 'unread' => (int) $organization->conversations()->where('status', 'open')->sum('unread_count'),
+                'needs_reply' => $organization->conversations()->where('status', 'open')->whereNotNull('awaiting_reply_since')->count(),
                 'line' => [
                     'status' => $schedule->statusAt($organization)->value,
                     'until' => $schedule->closesAt($organization)?->format('g:i A'),
