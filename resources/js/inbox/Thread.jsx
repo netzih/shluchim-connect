@@ -282,8 +282,9 @@ function shortDate(iso) {
  * Who this person is to the organization: their CRM record, gifts and the team's notes.
  * A side column on wide screens, and a sheet on phones.
  */
-function PersonDetails({ conversation, person, notes, onToggleBlock }) {
+function PersonDetails({ conversation, person, notes, onToggleBlock, onAssign }) {
     const { crm } = conversation;
+    const { me, org } = useInbox();
 
     return (
         <div className="space-y-6">
@@ -293,6 +294,25 @@ function PersonDetails({ conversation, person, notes, onToggleBlock }) {
                     {conversation.phone_display}
                 </a>
                 {person?.first_contact_at && <p className="text-[13px] text-muted">In touch since {monthYear(person.first_contact_at)}</p>}
+            </section>
+
+            <section className="space-y-1">
+                <label htmlFor="assigned-to" className="block text-[13px] font-semibold text-muted">
+                    Assigned to
+                </label>
+                <select
+                    id="assigned-to"
+                    value={conversation.assigned_to?.id ?? ''}
+                    onChange={(e) => onAssign(e.target.value ? Number(e.target.value) : null)}
+                    className="h-10 w-full rounded-xl border border-line bg-white px-3 text-[15px] outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
+                >
+                    <option value="">Nobody</option>
+                    {(org.members ?? []).map((member) => (
+                        <option key={member.id} value={member.id}>
+                            {member.id === me.id ? `${member.name} (you)` : member.name}
+                        </option>
+                    ))}
+                </select>
             </section>
 
             {crm.connected && (
@@ -555,6 +575,17 @@ export default function Thread() {
         }
     }
 
+    async function assign(userId) {
+        try {
+            await api.assign(org.slug, conversationId, userId);
+            setData(await api.conversation(org.slug, conversationId));
+            refreshList();
+            refreshMe();
+        } catch (e) {
+            setError(e.message);
+        }
+    }
+
     async function toggleBlock() {
         const blocking = !conversation.blocked;
         if (blocking && !window.confirm(`Block ${conversation.name || conversation.phone_display}? Their calls will get a busy signal and their texts won't reach the inbox.`)) return;
@@ -781,13 +812,13 @@ export default function Thread() {
             </div>
 
             <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-line bg-white p-6 xl:block" aria-label="About this person">
-                <PersonDetails conversation={conversation} person={person} notes={notes} onToggleBlock={toggleBlock} />
+                <PersonDetails conversation={conversation} person={person} notes={notes} onToggleBlock={toggleBlock} onAssign={assign} />
             </aside>
 
             {showingPerson && (
                 <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 md:items-center xl:hidden" onClick={() => setShowingPerson(false)}>
                     <div className="safe-bottom max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-                        <PersonDetails conversation={conversation} person={person} notes={notes} onToggleBlock={toggleBlock} />
+                        <PersonDetails conversation={conversation} person={person} notes={notes} onToggleBlock={toggleBlock} onAssign={assign} />
                         <button onClick={() => setShowingPerson(false)} className="mt-6 w-full rounded-xl bg-mist px-4 py-3 font-medium active:bg-line">
                             Done
                         </button>

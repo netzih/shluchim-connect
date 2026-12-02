@@ -38,6 +38,8 @@ class MeController extends Controller
                 'unread' => (int) $organization->conversations()->where('status', 'open')->sum('unread_count'),
                 'needs_reply' => $organization->conversations()->where('status', 'open')->whereNotNull('awaiting_reply_since')->count(),
                 'missed_callers' => $organization->calls()->missed()->distinct()->count('from'),
+                'mine' => $organization->conversations()->where('status', 'open')->where('assigned_user_id', $user->id)->count(),
+                'members' => $organization->users()->orderBy('name')->get(['users.id', 'users.name'])->map(fn ($member): array => ['id' => $member->id, 'name' => $member->name])->values(),
                 'line' => [
                     'status' => $schedule->statusAt($organization)->value,
                     'until' => $schedule->closesAt($organization)?->format('g:i A'),

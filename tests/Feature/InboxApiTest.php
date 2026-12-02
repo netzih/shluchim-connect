@@ -305,6 +305,37 @@ class InboxApiTest extends TestCase
             ->assertJsonPath('data.blocked', false);
     }
 
+    public function test_a_conversation_can_be_assigned_to_a_team_member(): void
+    {
+        $colleague = User::factory()->create(['name' => 'Mushky']);
+        $this->organization->users()->attach($colleague, ['role' => 'staff']);
+        Sanctum::actingAs($this->user);
+
+        $this->patchJson($this->api('conversations.update', ['conversation' => $this->conversation->id]), ['assigned_user_id' => $colleague->id])
+            ->assertOk()
+            ->assertJsonPath('data.assigned_to.name', 'Mushky')
+            ->assertJsonPath('data.status', 'open');
+
+        Sanctum::actingAs($colleague);
+        $this->getJson($this->api('conversations.index', ['status' => 'mine']))->assertJsonCount(1, 'data');
+        $this->getJson(route('api.v1.me'))
+            ->assertJsonPath('organizations.0.mine', 1)
+            ->assertJsonFragment(['id' => $colleague->id, 'name' => 'Mushky']);
+
+        $this->patchJson($this->api('conversations.update', ['conversation' => $this->conversation->id]), ['assigned_user_id' => null])
+            ->assertOk()
+            ->assertJsonPath('data.assigned_to', null);
+    }
+
+    public function test_only_team_members_can_be_assigned(): void
+    {
+        Sanctum::actingAs($this->user);
+        $outsider = User::factory()->create();
+
+        $this->patchJson($this->api('conversations.update', ['conversation' => $this->conversation->id]), ['assigned_user_id' => $outsider->id])
+            ->assertJsonValidationErrors('assigned_user_id');
+    }
+
     public function test_reading_and_archiving(): void
     {
         Sanctum::actingAs($this->user);

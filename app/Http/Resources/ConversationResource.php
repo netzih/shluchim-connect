@@ -33,6 +33,7 @@ class ConversationResource extends JsonResource
             'opted_out' => $this->isOptedOut(),
             'needs_reply' => $this->needsReply(),
             'blocked' => $this->isBlocked(),
+            'assigned_to' => $this->assignedTo ? ['id' => $this->assignedTo->id, 'name' => $this->assignedTo->name] : null,
         ];
     }
 }

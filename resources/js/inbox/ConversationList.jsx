@@ -77,6 +77,7 @@ export default function ConversationList() {
                 <div className="flex gap-1.5 overflow-x-auto px-4 py-3" role="tablist" aria-label="Show">
                     {[
                         ['open', 'Inbox'],
+                        ['mine', org.mine ? `Mine · ${org.mine}` : 'Mine'],
                         ['needs_reply', org.needs_reply ? `Needs reply · ${org.needs_reply}` : 'Needs reply'],
                         ['archived', 'Archived'],
                     ].map(([value, label]) => (
@@ -126,7 +127,7 @@ export default function ConversationList() {
                     <li className="px-6 py-10 text-center text-[15px] text-muted">
                         {search
                             ? `Nothing matches "${search}".`
-                            : { open: 'When someone texts or leaves a voicemail, it shows up here.', needs_reply: 'Everyone has an answer. Nice work.', archived: 'Conversations you archive show up here.' }[status]}
+                            : { open: 'When someone texts or leaves a voicemail, it shows up here.', mine: 'Conversations assigned to you show up here.', needs_reply: 'Everyone has an answer. Nice work.', archived: 'Conversations you archive show up here.' }[status]}
                     </li>
                 )}
                 {conversations?.map((c) => {
@@ -151,6 +152,11 @@ export default function ConversationList() {
                                         <span className={`truncate text-[17px] ${unread ? 'font-semibold' : 'font-medium'}`}>
                                             {c.name || c.phone_display}
                                             {c.blocked && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 align-middle text-xs font-medium text-red-800">Blocked</span>}
+                                            {c.assigned_to && status !== 'mine' && (
+                                                <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 align-middle text-xs font-medium text-brand-deep">
+                                                    {c.assigned_to.id === me.id ? 'You' : c.assigned_to.name.split(/\s+/)[0]}
+                                                </span>
+                                            )}
                                         </span>
                                         <span className="shrink-0 text-[13px] text-muted">{relativeTime(c.last_activity_at)}</span>
                                     </span>

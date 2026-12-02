@@ -37,7 +37,7 @@ class ConversationController extends Controller
     public function index(Request $request, Organization $organization): AnonymousResourceCollection
     {
         $validated = $request->validate([
-            'status' => ['nullable', Rule::in(['open', 'needs_reply', 'archived'])],
+            'status' => ['nullable', Rule::in(['open', 'mine', 'needs_reply', 'archived'])],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -45,9 +45,10 @@ class ConversationController extends Controller
         $digits = preg_replace('/\D/', '', $search);
 
         $conversations = $organization->conversations()
-            ->with('organization')
+            ->with(['organization', 'assignedTo'])
             ->where('status', ($validated['status'] ?? 'open') === 'archived' ? 'archived' : 'open')
             ->when(($validated['status'] ?? null) === 'needs_reply', fn ($query) => $query->whereNotNull('awaiting_reply_since'))
+            ->when(($validated['status'] ?? null) === 'mine', fn ($query) => $query->where('assigned_user_id', $request->user()->id))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search, $digits) {
                 $query->where('contact_name', 'like', "%{$search}%")
                     ->orWhere('last_preview', 'like', "%{$search}%")
@@ -77,7 +78,7 @@ class ConversationController extends Controller
             ->values();
 
         return response()->json([
-            'conversation' => (new ConversationResource($conversation->load('organization')))->resolve(),
+            'conversation' => (new ConversationResource($conversation->load(['organization', 'assignedTo'])))->resolve(),
             'timeline' => $timeline,
             'person' => $this->personSummary($conversation),
         ]);
@@ -171,13 +172,19 @@ class ConversationController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * Archives or reopens the conversation, and assigns it to a team member or to nobody.
+     */
     public function update(Request $request, Organization $organization, Conversation $conversation): ConversationResource
     {
-        $validated = $request->validate(['status' => ['required', Rule::in(['open', 'archived'])]]);
+        $validated = $request->validate([
+            'status' => ['sometimes', Rule::in(['open', 'archived'])],
+            'assigned_user_id' => ['sometimes', 'nullable', 'integer', Rule::exists('organization_user', 'user_id')->where('organization_id', $organization->id)],
+        ]);
 
-        $conversation->forceFill($validated + ($validated['status'] === 'archived' ? ['unread_count' => 0, 'awaiting_reply_since' => null] : []))->save();
+        $conversation->forceFill($validated + (($validated['status'] ?? null) === 'archived' ? ['unread_count' => 0, 'awaiting_reply_since' => null] : []))->save();
 
-        return new ConversationResource($conversation->load('organization'));
+        return new ConversationResource($conversation->load(['organization', 'assignedTo']));
     }
 
     public function rematch(Organization $organization, Conversation $conversation, ContactMatcher $matcher): JsonResponse

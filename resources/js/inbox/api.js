@@ -75,6 +75,7 @@ export const api = {
     savedReplies: (org) => request('GET', `/api/v1/organizations/${org}/saved-replies`),
     missedCalls: (org) => request('GET', `/api/v1/organizations/${org}/missed-calls`),
     clearMissedCalls: (org, callIds = null) => request('POST', `/api/v1/organizations/${org}/missed-calls/clear`, callIds ? { call_ids: callIds } : {}),
+    assign: (org, id, userId) => request('PATCH', `/api/v1/organizations/${org}/conversations/${id}`, { assigned_user_id: userId }),
     block: (org, id) => request('POST', `/api/v1/organizations/${org}/conversations/${id}/block`),
     unblock: (org, id) => request('DELETE', `/api/v1/organizations/${org}/conversations/${id}/block`),
     addNote: (org, id, body) => request('POST', `/api/v1/organizations/${org}/conversations/${id}/notes`, { body }),

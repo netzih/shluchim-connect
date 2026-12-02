@@ -57,6 +57,11 @@ class Conversation extends Model
         return $this->belongsTo(Organization::class);
     }
 
+    public function assignedTo(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_user_id');
+    }
+
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
