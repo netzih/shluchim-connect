@@ -10,8 +10,9 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/inbox.css', 'resources/js/inbox/main.jsx', 'resources/js/give.js', 'resources/js/give-monthly.js'],
             refresh: true,
             fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
+                bunny('Rubik', {
+                    weights: [400, 500, 600, 700],
+                    subsets: ['latin', 'hebrew'],
                 }),
             ],
         }),

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { connectFromApp } from './browserCall.js';
 import { duration } from './format.js';
-import { PhoneIcon } from './Calling.jsx';
+import { CloseIcon, PhoneIcon } from './icons.jsx';
 import { useInbox } from './Shell.jsx';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
@@ -89,11 +89,11 @@ export default function ActiveCall({ to, label, onDone }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center">
-            <div className="safe-bottom safe-top flex h-full w-full flex-col items-center justify-between bg-slate-900 px-6 py-10 text-white md:h-auto md:max-w-sm md:rounded-3xl md:py-8">
+            <div className="safe-bottom safe-top flex h-full w-full flex-col items-center justify-between bg-brand-deep px-6 py-10 text-white md:h-auto md:max-w-sm md:rounded-3xl md:py-8">
                 <div className="text-center">
-                    <p className="text-sm text-slate-400">Calling as {org.number || org.name}</p>
+                    <p className="text-sm text-white/70">Calling as {org.number || org.name}</p>
                     <h2 className="mt-2 text-3xl font-light">{label || to}</h2>
-                    <p className="mt-2 text-slate-300">{keypad && typed ? typed : statusText}</p>
+                    <p className="mt-2 text-white/80">{keypad && typed ? typed : statusText}</p>
                     {error && <p className="mx-auto mt-4 max-w-xs rounded-lg bg-red-500/20 px-3 py-2 text-sm text-red-200">{error}</p>}
                 </div>
 
@@ -110,7 +110,7 @@ export default function ActiveCall({ to, label, onDone }) {
                         <button
                             onClick={() => callRef.current?.mute(!muted)}
                             disabled={status !== 'open'}
-                            className={`flex h-16 w-16 flex-col items-center justify-center rounded-full text-xs disabled:opacity-30 ${muted ? 'bg-white text-slate-900' : 'bg-white/10'}`}
+                            className={`flex h-16 w-16 flex-col items-center justify-center rounded-full text-xs disabled:opacity-30 ${muted ? 'bg-white text-ink' : 'bg-white/10'}`}
                         >
                             {muted ? 'Unmute' : 'Mute'}
                         </button>
@@ -127,13 +127,13 @@ export default function ActiveCall({ to, label, onDone }) {
                 <div className="flex flex-col items-center gap-3">
                     <button
                         onClick={hangUp}
-                        className={`flex h-16 w-16 items-center justify-center rounded-full ${status === 'ended' ? 'bg-slate-600' : 'bg-red-600 active:bg-red-700'}`}
+                        className={`flex h-16 w-16 items-center justify-center rounded-full ${status === 'ended' ? 'bg-white/20' : 'bg-red-600 active:bg-red-700'}`}
                         aria-label={status === 'ended' ? 'Close' : 'Hang up'}
                     >
-                        {status === 'ended' ? '✕' : <PhoneIcon className="h-7 w-7 rotate-[135deg]" />}
+                        {status === 'ended' ? <CloseIcon className="h-7 w-7" /> : <PhoneIcon className="h-7 w-7 rotate-[135deg]" />}
                     </button>
                     {keypad && (
-                        <button onClick={() => setKeypad(false)} className="text-sm text-slate-300">
+                        <button onClick={() => setKeypad(false)} className="text-sm text-white/80">
                             Hide keypad
                         </button>
                     )}

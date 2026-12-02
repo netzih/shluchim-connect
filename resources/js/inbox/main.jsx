@@ -8,6 +8,7 @@ import Voicemails from './Voicemails.jsx';
 import Alerts from './Alerts.jsx';
 import Dialer from './Calling.jsx';
 import EmptyPane from './EmptyPane.jsx';
+import Account from './Account.jsx';
 
 const router = createBrowserRouter([
     { path: '/app/login', element: <Login /> },
@@ -20,6 +21,7 @@ const router = createBrowserRouter([
             { path: 'voicemails', element: <Voicemails /> },
             { path: 'alerts', element: <Alerts /> },
             { path: 'call', element: <Dialer /> },
+            { path: 'me', element: <Account /> },
         ],
     },
     { path: '*', element: <Login /> },

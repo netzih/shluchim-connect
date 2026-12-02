@@ -25,6 +25,22 @@ class LineSchedule
         return $this->isWithinOfficeHours($organization, $now) ? LineStatus::Open : LineStatus::AfterHours;
     }
 
+    /**
+     * When today's office hours end, if the line is open for office hours right now.
+     */
+    public function closesAt(Organization $organization, ?CarbonInterface $moment = null): ?CarbonImmutable
+    {
+        $now = CarbonImmutable::instance($moment ?? now())->setTimezone($organization->timezone);
+
+        if ($this->statusAt($organization, $now) !== LineStatus::Open) {
+            return null;
+        }
+
+        $hours = ($organization->office_hours ?? Organization::DEFAULT_OFFICE_HOURS)[(string) $now->isoWeekday()];
+
+        return $now->setTimeFromTimeString($hours[1]);
+    }
+
     public function isWithinOfficeHours(Organization $organization, CarbonImmutable $now): bool
     {
         $hours = ($organization->office_hours ?? Organization::DEFAULT_OFFICE_HOURS)[(string) $now->isoWeekday()] ?? null;

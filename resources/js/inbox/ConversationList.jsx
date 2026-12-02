@@ -3,9 +3,9 @@ import { Link, NavLink, useParams } from 'react-router';
 import { api } from './api.js';
 import { initials, relativeTime } from './format.js';
 import { usePolling } from './usePolling.js';
-import { useInbox } from './Shell.jsx';
+import { LineStrip, OrgName, useInbox } from './Shell.jsx';
 import { permission, pushSupport } from './push.js';
-import { PhoneIcon } from './Calling.jsx';
+import { CloseIcon, SearchIcon } from './icons.jsx';
 
 const BANNER_KEY = 'connect.alertsPromptDismissed';
 
@@ -18,12 +18,11 @@ function bannerDismissed() {
 }
 
 export default function ConversationList() {
-    const { me, org, switchOrg, logout, listVersion, refreshMe, live } = useInbox();
+    const { me, org, listVersion, refreshMe, live } = useInbox();
     const { conversationId } = useParams();
     const [status, setStatus] = useState('open');
     const [search, setSearch] = useState('');
     const [conversations, setConversations] = useState(null);
-    const [menuOpen, setMenuOpen] = useState(false);
     const [hideAlertsPrompt, setHideAlertsPrompt] = useState(bannerDismissed);
     const support = pushSupport();
     const showAlertsPrompt =
@@ -54,122 +53,95 @@ export default function ConversationList() {
 
     usePolling(refreshMe, 30000, [org.slug]);
 
-    const canManage = ['owner', 'admin'].includes(org.role);
-
     return (
-        <div className="flex h-full flex-col">
-            <header className="safe-top border-b border-slate-200 bg-white/90 backdrop-blur">
-                <div className="flex items-center justify-between px-4 pt-3">
-                    <div className="min-w-0">
-                        {me.organizations.length > 1 ? (
-                            <select
-                                value={org.slug}
-                                onChange={(e) => switchOrg(e.target.value)}
-                                className="max-w-full truncate bg-transparent text-lg font-semibold outline-none"
-                            >
-                                {me.organizations.map((o) => (
-                                    <option key={o.slug} value={o.slug}>
-                                        {o.name}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : (
-                            <h1 className="truncate text-lg font-semibold">{org.name}</h1>
-                        )}
-                        {org.number && <p className="text-xs text-slate-500">{org.number}</p>}
-                    </div>
-                    <div className="relative flex items-center">
-                        <Link to="/app/call" className="rounded-full p-2 text-green-600 active:bg-slate-100" aria-label="New call" title="New call">
-                            <PhoneIcon className="h-6 w-6" />
-                        </Link>
-                        <button onClick={() => setMenuOpen((open) => !open)} className="rounded-full p-2 text-slate-500 active:bg-slate-100" aria-label="Menu">
-                            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
-                                <circle cx="5" cy="12" r="2" />
-                                <circle cx="12" cy="12" r="2" />
-                                <circle cx="19" cy="12" r="2" />
-                            </svg>
-                        </button>
-                        {menuOpen && (
-                            <div className="absolute right-0 top-full z-20 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg" onClick={() => setMenuOpen(false)}>
-                                <Link to="/app/voicemails" className="block px-4 py-3 text-sm active:bg-slate-50">
-                                    All voicemails
-                                </Link>
-                                <Link to="/app/alerts" className="block px-4 py-3 text-sm active:bg-slate-50">
-                                    Alerts
-                                </Link>
-                                {canManage && (
-                                    <a href={`/admin/${org.slug}/profile`} className="block px-4 py-3 text-sm active:bg-slate-50">
-                                        Settings
-                                    </a>
-                                )}
-                                <button onClick={logout} className="block w-full px-4 py-3 text-left text-sm text-red-600 active:bg-slate-50">
-                                    Sign out
-                                </button>
-                            </div>
-                        )}
-                    </div>
+        <div className="flex h-full flex-col bg-white">
+            <header className="safe-top">
+                <LineStrip className="bg-mist px-4 py-3 md:hidden" />
+                <div className="px-4 pt-4 md:hidden">
+                    <h1 className="text-[28px] font-bold leading-tight tracking-tight">Inbox</h1>
+                    <OrgName className="text-[15px] text-muted" />
                 </div>
-                <div className="px-4 py-2">
-                    <input
-                        type="search"
-                        placeholder="Search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="w-full rounded-lg bg-slate-100 px-3 py-2 text-base outline-none placeholder:text-slate-400"
-                    />
+                <div className="px-4 pt-3 md:pt-4">
+                    <label className="flex items-center gap-2 rounded-xl bg-mist px-3 focus-within:ring-2 focus-within:ring-brand">
+                        <SearchIcon className="h-[18px] w-[18px] shrink-0 text-muted" />
+                        <span className="sr-only">Search</span>
+                        <input
+                            type="search"
+                            placeholder="Search names, numbers, messages"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none placeholder:text-muted"
+                        />
+                    </label>
                 </div>
-                <div className="flex gap-1 px-4 pb-2">
-                    {['open', 'archived'].map((value) => (
+                <div className="flex gap-1.5 px-4 py-3" role="tablist" aria-label="Show">
+                    {[
+                        ['open', 'Inbox'],
+                        ['archived', 'Archived'],
+                    ].map(([value, label]) => (
                         <button
                             key={value}
+                            role="tab"
+                            aria-selected={status === value}
                             onClick={() => setStatus(value)}
-                            className={`rounded-full px-3 py-1 text-sm ${status === value ? 'bg-blue-600 text-white' : 'text-slate-600 active:bg-slate-100'}`}
+                            className={`rounded-full px-3.5 py-1.5 text-sm ${status === value ? 'bg-ink font-medium text-white' : 'bg-mist text-ink md:bg-transparent md:hover:bg-mist'}`}
                         >
-                            {value === 'open' ? 'Inbox' : 'Archived'}
+                            {label}
                         </button>
                     ))}
                 </div>
             </header>
 
             {showAlertsPrompt && (
-                <div className="flex items-center gap-3 border-b border-blue-100 bg-blue-50 px-4 py-2 text-sm">
-                    <p className="flex-1 text-blue-900">Get alerts for new texts and voicemails.</p>
-                    <Link to="/app/alerts" className="font-semibold text-blue-700">
-                        Set up
+                <div className="mx-4 mb-2 flex items-center gap-3 rounded-xl bg-brand-soft px-4 py-2.5 text-sm">
+                    <p className="flex-1 text-brand-deep">Get an alert on this device for new texts and voicemails.</p>
+                    <Link to="/app/alerts" className="font-semibold text-brand">
+                        Turn on
                     </Link>
-                    <button onClick={dismissAlertsPrompt} className="-mr-2 p-2 text-blue-400" aria-label="Dismiss">
-                        ✕
+                    <button onClick={dismissAlertsPrompt} className="-mr-2 p-2 text-brand-deep/70" aria-label="Dismiss">
+                        <CloseIcon className="h-4 w-4" />
                     </button>
                 </div>
             )}
 
-            <ul className="flex-1 overflow-y-auto">
-                {conversations === null && <li className="p-6 text-center text-slate-400">Loading…</li>}
+            <ul className="flex-1 overflow-y-auto px-2 pb-4">
+                {conversations === null && <li className="p-6 text-center text-muted">Loading…</li>}
                 {conversations?.length === 0 && (
-                    <li className="p-8 text-center text-sm text-slate-400">{search ? 'No matches.' : status === 'open' ? 'No conversations yet.' : 'Nothing archived.'}</li>
-                )}
-                {conversations?.map((c) => (
-                    <li key={c.id}>
-                        <NavLink
-                            to={`/app/c/${c.id}`}
-                            className={`flex items-center gap-3 px-4 py-3 active:bg-slate-50 ${String(c.id) === conversationId ? 'bg-blue-50' : ''}`}
-                        >
-                            <div className="relative">
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-600">
-                                    {initials(c.name)}
-                                </div>
-                                {c.unread_count > 0 && <span className="absolute -left-1 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-blue-600" />}
-                            </div>
-                            <div className="min-w-0 flex-1 border-b border-slate-100 pb-3">
-                                <div className="flex items-baseline justify-between gap-2">
-                                    <p className={`truncate ${c.unread_count > 0 ? 'font-semibold' : 'font-medium'}`}>{c.name || c.phone_display}</p>
-                                    <span className="shrink-0 text-xs text-slate-400">{relativeTime(c.last_activity_at)}</span>
-                                </div>
-                                <p className={`truncate text-sm ${c.unread_count > 0 ? 'text-slate-800' : 'text-slate-500'}`}>{c.last_preview}</p>
-                            </div>
-                        </NavLink>
+                    <li className="px-6 py-10 text-center text-[15px] text-muted">
+                        {search ? `Nothing matches "${search}".` : status === 'open' ? 'When someone texts or leaves a voicemail, it shows up here.' : 'Conversations you archive show up here.'}
                     </li>
-                ))}
+                )}
+                {conversations?.map((c) => {
+                    const unread = c.unread_count > 0;
+                    const selected = String(c.id) === conversationId;
+                    return (
+                        <li key={c.id}>
+                            <NavLink
+                                to={`/app/c/${c.id}`}
+                                className={`flex items-center gap-3 rounded-xl px-3 py-3 ${selected ? 'bg-brand-soft' : 'active:bg-mist md:hover:bg-mist'}`}
+                            >
+                                <span
+                                    className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold ${
+                                        unread ? 'bg-brand text-white' : 'bg-mist text-muted'
+                                    }`}
+                                >
+                                    {initials(c.name)}
+                                    {unread && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-brass" />}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="flex items-baseline justify-between gap-2">
+                                        <span className={`truncate text-[17px] ${unread ? 'font-semibold' : 'font-medium'}`}>{c.name || c.phone_display}</span>
+                                        <span className="shrink-0 text-[13px] text-muted">{relativeTime(c.last_activity_at)}</span>
+                                    </span>
+                                    <span className={`block truncate text-[15px] ${unread ? 'text-ink' : 'text-muted'}`}>
+                                        {unread && <span className="sr-only">Unread: </span>}
+                                        {c.last_preview}
+                                    </span>
+                                </span>
+                            </NavLink>
+                        </li>
+                    );
+                })}
             </ul>
         </div>
     );

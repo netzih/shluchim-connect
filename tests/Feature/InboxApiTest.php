@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Voicemail;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -60,6 +61,21 @@ class InboxApiTest extends TestCase
             ->assertJsonPath('organizations.0.slug', $this->organization->slug)
             ->assertJsonPath('organizations.0.unread', 2)
             ->assertJsonPath('organizations.0.can_reply', false);
+    }
+
+    public function test_me_says_what_callers_hear_right_now(): void
+    {
+        Sanctum::actingAs($this->user);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00', 'America/Los_Angeles'));
+        $this->getJson(route('api.v1.me'))
+            ->assertJsonPath('organizations.0.line.status', 'open')
+            ->assertJsonPath('organizations.0.line.until', '7:00 PM');
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 21:00', 'America/Los_Angeles'));
+        $this->getJson(route('api.v1.me'))
+            ->assertJsonPath('organizations.0.line.status', 'after_hours')
+            ->assertJsonPath('organizations.0.line.until', null);
     }
 
     public function test_lists_open_conversations_and_searches(): void

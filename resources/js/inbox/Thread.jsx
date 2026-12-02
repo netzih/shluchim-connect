@@ -4,28 +4,27 @@ import { api } from './api.js';
 import { duration, fullTime } from './format.js';
 import { usePolling } from './usePolling.js';
 import { useInbox } from './Shell.jsx';
-import { PhoneIcon } from './Calling.jsx';
+import { ArchiveIcon, BackIcon, ExternalIcon, HeartIcon, MicIcon, PaperclipIcon, PhoneIcon, SendIcon, WarningIcon } from './icons.jsx';
 
 function BackButton() {
     return (
-        <Link to="/app" className="-ml-2 flex items-center rounded-full p-2 text-blue-600 active:bg-slate-100 md:hidden" aria-label="Back">
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 18l-6-6 6-6" />
-            </svg>
+        <Link to="/app" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-brand active:bg-mist md:hidden" aria-label="Back to inbox">
+            <BackIcon />
         </Link>
     );
 }
 
-const PILL = 'rounded-full px-2.5 py-0.5 text-xs font-medium disabled:opacity-50';
+const PILL = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-medium disabled:opacity-50';
 
 function CrmBadge({ crm, checking, note, onRematch, onChoose, onAdd }) {
     if (crm.status === 'matched' && crm.url) {
         return (
             <span className="flex items-center gap-1.5">
-                <a href={crm.url} target="_blank" rel="noreferrer" className={`${PILL} bg-blue-50 text-blue-700 active:bg-blue-100`}>
-                    Open in CRM ↗
+                <a href={crm.url} target="_blank" rel="noreferrer" className={`${PILL} bg-brand-soft text-brand-deep active:bg-brand-soft/70`}>
+                    Open in CRM
+                    <ExternalIcon />
                 </a>
-                <button onClick={onChoose} className={`${PILL} text-slate-500 active:bg-slate-100`}>
+                <button onClick={onChoose} className={`${PILL} text-muted active:bg-mist`}>
                     Change
                 </button>
             </span>
@@ -33,19 +32,19 @@ function CrmBadge({ crm, checking, note, onRematch, onChoose, onAdd }) {
     }
     if (crm.status === 'ambiguous') {
         return (
-            <button onClick={onChoose} className={`${PILL} bg-amber-50 text-amber-800 active:bg-amber-100`}>
-                Several CRM contacts share this number · Choose
+            <button onClick={onChoose} className={`${PILL} bg-brass-soft text-brass-ink active:bg-brass-soft/70`}>
+                Several CRM contacts have this number. Choose one
             </button>
         );
     }
     if (crm.status === 'unmatched') {
         return (
             <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-slate-500">{note || 'Not in CRM'}</span>
-                <button onClick={onAdd} className={`${PILL} bg-blue-600 text-white active:bg-blue-700`}>
-                    + Add to CRM
+                <span className="text-[13px] text-muted">{note || 'Not in the CRM'}</span>
+                <button onClick={onAdd} className={`${PILL} bg-brand text-white active:bg-brand-deep`}>
+                    Add to CRM
                 </button>
-                <button onClick={onRematch} disabled={checking} className={`${PILL} border border-slate-300 text-slate-600 active:bg-slate-100`}>
+                <button onClick={onRematch} disabled={checking} className={`${PILL} border border-line text-ink active:bg-mist`}>
                     {checking ? 'Checking…' : 'Recheck'}
                 </button>
             </span>
@@ -53,7 +52,7 @@ function CrmBadge({ crm, checking, note, onRematch, onChoose, onAdd }) {
     }
     if (crm.connected) {
         return (
-            <button onClick={onRematch} disabled={checking} className={`${PILL} border border-slate-300 text-slate-600 active:bg-slate-100`}>
+            <button onClick={onRematch} disabled={checking} className={`${PILL} border border-line text-ink active:bg-mist`}>
                 {checking ? 'Checking…' : 'Look up in CRM'}
             </button>
         );
@@ -61,7 +60,7 @@ function CrmBadge({ crm, checking, note, onRematch, onChoose, onAdd }) {
     return null;
 }
 
-const INPUT = 'w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-blue-500';
+const INPUT = 'w-full rounded-xl border border-line px-4 py-3 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft';
 
 /**
  * Adds the person behind an unmatched number to the CRM. Email is optional.
@@ -91,34 +90,34 @@ function AddContactForm({ org, conversation, onAdded, onClose }) {
     }
 
     return (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 md:items-center" onClick={onClose}>
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 md:items-center" onClick={onClose}>
             <form onSubmit={save} className="safe-bottom w-full max-w-md space-y-3 rounded-t-2xl bg-white p-5 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
                 <div>
                     <h2 className="text-lg font-semibold">Add to CRM</h2>
-                    <p className="text-sm text-slate-500">
+                    <p className="text-[15px] text-muted">
                         A new contact with {conversation.phone_display} as their mobile number. Texts, voicemails and calls will be logged on them from now on.
                     </p>
                 </div>
                 <div className="flex gap-2">
                     <div className="flex-1">
                         <input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="First name" autoComplete="off" className={INPUT} autoFocus required />
-                        {errors.first_name && <p className="mt-1 text-sm text-red-600">{errors.first_name[0]}</p>}
+                        {errors.first_name && <p className="mt-1 text-sm text-red-700">{errors.first_name[0]}</p>}
                     </div>
                     <div className="flex-1">
                         <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Last name" autoComplete="off" className={INPUT} required />
-                        {errors.last_name && <p className="mt-1 text-sm text-red-600">{errors.last_name[0]}</p>}
+                        {errors.last_name && <p className="mt-1 text-sm text-red-700">{errors.last_name[0]}</p>}
                     </div>
                 </div>
                 <div>
                     <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" autoComplete="off" className={INPUT} />
-                    {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email[0]}</p>}
+                    {errors.email && <p className="mt-1 text-sm text-red-700">{errors.email[0]}</p>}
                 </div>
-                {error && <p className="text-sm text-red-600">{error}</p>}
+                {error && <p className="text-sm text-red-700">{error}</p>}
                 <div className="flex gap-2">
-                    <button disabled={saving || !firstName.trim() || !lastName.trim()} className="flex-1 rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white disabled:opacity-50">
+                    <button disabled={saving || !firstName.trim() || !lastName.trim()} className="flex-1 rounded-xl bg-brand px-4 py-3 font-semibold text-white disabled:opacity-50">
                         {saving ? 'Adding…' : 'Add contact'}
                     </button>
-                    <button type="button" onClick={onClose} className="rounded-xl px-4 py-3 font-medium text-slate-600 active:bg-slate-100">
+                    <button type="button" onClick={onClose} className="rounded-xl px-4 py-3 font-medium text-ink active:bg-mist">
                         Cancel
                     </button>
                 </div>
@@ -154,39 +153,39 @@ function ContactPicker({ org, conversationId, onChosen, onClose }) {
     }
 
     return (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 md:items-center" onClick={onClose}>
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 md:items-center" onClick={onClose}>
             <div className="safe-bottom w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
                 <h2 className="text-lg font-semibold">Who is this?</h2>
-                <p className="mb-4 text-sm text-slate-500">
+                <p className="mb-4 text-[15px] text-muted">
                     These CRM contacts have this phone number. Texts, voicemails and calls will be logged on the one you choose. Anything already logged stays where it is.
                 </p>
-                {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
-                {contacts === null && !error && <p className="py-4 text-center text-slate-400">Loading…</p>}
-                {contacts?.length === 0 && <p className="py-4 text-center text-sm text-slate-500">No CRM contact has this number anymore.</p>}
-                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {error && <p className="mb-3 text-sm text-red-700">{error}</p>}
+                {contacts === null && !error && <p className="py-4 text-center text-muted">Loading…</p>}
+                {contacts?.length === 0 && <p className="py-4 text-center text-[15px] text-muted">No CRM contact has this number anymore.</p>}
+                <ul className="divide-y divide-line rounded-xl border border-line">
                     {contacts?.map((contact) => (
                         <li key={contact.id} className="flex items-center gap-3 px-4 py-3">
                             <div className="min-w-0 flex-1">
                                 <p className="truncate font-medium">{contact.name || '(no name)'}</p>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-[13px] text-muted">
                                     Contact #{contact.id}
                                     {contact.url && (
                                         <>
                                             {' · '}
-                                            <a href={contact.url} target="_blank" rel="noreferrer" className="text-blue-600">
-                                                View ↗
+                                            <a href={contact.url} target="_blank" rel="noreferrer" className="text-brand">
+                                                View
                                             </a>
                                         </>
                                     )}
                                 </p>
                             </div>
                             {contact.current ? (
-                                <span className="text-sm text-green-700">Linked</span>
+                                <span className="text-sm font-medium text-answer">Linked</span>
                             ) : (
                                 <button
                                     onClick={() => choose(contact)}
                                     disabled={saving !== null}
-                                    className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                                    className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
                                 >
                                     {saving === contact.id ? 'Saving…' : 'Choose'}
                                 </button>
@@ -194,7 +193,7 @@ function ContactPicker({ org, conversationId, onChosen, onClose }) {
                         </li>
                     ))}
                 </ul>
-                <button onClick={onClose} className="mt-4 w-full rounded-xl bg-slate-100 px-4 py-3 font-medium active:bg-slate-200">
+                <button onClick={onClose} className="mt-4 w-full rounded-xl bg-mist px-4 py-3 font-medium active:bg-line">
                     Cancel
                 </button>
             </div>
@@ -204,11 +203,12 @@ function ContactPicker({ org, conversationId, onChosen, onClose }) {
 
 function VoicemailBubble({ item }) {
     return (
-        <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-slate-100 px-3 py-2">
-            <p className="mb-1 text-xs font-medium text-slate-500">
-                {item.emergency ? '🚨 Emergency voicemail' : `🎙 Voicemail${item.mailbox ? ` for ${item.mailbox}` : ''}`} · {duration(item.duration)}
+        <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${item.emergency ? 'bg-red-50' : 'bg-mist'} md:max-w-[70%]`}>
+            <p className={`mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold ${item.emergency ? 'text-red-700' : 'text-brand-deep'}`}>
+                {item.emergency ? <WarningIcon className="h-4 w-4" /> : <MicIcon className="h-4 w-4" />}
+                {item.emergency ? 'Emergency voicemail' : `Voicemail${item.mailbox ? ` for ${item.mailbox}` : ''}`} · {duration(item.duration)}
             </p>
-            {item.transcript && <p className="mb-2 whitespace-pre-line text-sm">“{item.transcript}”</p>}
+            {item.transcript && <p className="mb-2 whitespace-pre-line text-[15px] leading-relaxed">“{item.transcript}”</p>}
             <audio controls preload="none" src={item.audio_url} className="h-9 w-64 max-w-full" />
         </div>
     );
@@ -231,11 +231,11 @@ function CallBubble({ item }) {
     const result = item.outcome === 'connected' ? duration(item.duration) : (CALL_RESULTS[item.outcome] ?? item.outcome);
     return (
         <div className="flex max-w-[85%] flex-col items-end self-end">
-            <div className="flex items-center gap-2 rounded-2xl rounded-br-md border border-slate-200 px-3 py-2 text-sm">
-                <PhoneIcon className={`h-4 w-4 ${item.outcome === 'connected' ? 'text-green-600' : 'text-slate-400'}`} />
+            <div className="flex items-center gap-2 rounded-2xl border border-line px-3.5 py-2 text-sm">
+                <PhoneIcon className={`h-4 w-4 ${item.outcome === 'connected' ? 'text-answer' : 'text-muted'}`} />
                 <span>Outgoing call · {result}</span>
             </div>
-            {item.placed_by && <p className="mt-0.5 text-[11px] text-slate-400">{item.placed_by}</p>}
+            {item.placed_by && <p className="mt-0.5 text-xs text-muted">{item.placed_by}</p>}
         </div>
     );
 }
@@ -250,13 +250,16 @@ function DonationEntry({ item }) {
     const ok = item.status === 'succeeded';
     const details = [item.source, item.card, ok && item.receipt_sent ? 'Receipt sent' : null].filter(Boolean).join(' · ');
     return (
-        <div className={`mx-auto max-w-[90%] rounded-2xl border px-4 py-2 text-center text-sm ${ok ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}>
-            <p className="font-semibold">
-                {ok ? '💝' : '⚠️'} {ok ? 'Gave' : 'Tried to give'} {item.amount}
-                {!ok && <span className="font-normal"> · {DONATION_RESULTS[item.status] ?? item.status}</span>}
-            </p>
-            {details && <p className="text-xs text-slate-500">{details}</p>}
-            {item.dedication && <p className="text-xs italic text-slate-600">{item.dedication}</p>}
+        <div className={`mx-auto flex max-w-[90%] items-center gap-3 rounded-2xl px-4 py-3 ${ok ? 'bg-brass-soft text-brass-ink' : 'bg-red-50 text-red-800'}`}>
+            {ok ? <HeartIcon className="h-5 w-5 shrink-0" /> : <WarningIcon className="h-5 w-5 shrink-0" />}
+            <div className="min-w-0">
+                <p className="text-[15px] font-semibold">
+                    {ok ? 'Gave' : 'Tried to give'} {item.amount}
+                    {!ok && <span className="font-normal"> · {DONATION_RESULTS[item.status] ?? item.status}</span>}
+                </p>
+                {details && <p className="text-[13px]">{details}</p>}
+                {item.dedication && <p className="text-[13px] italic">{item.dedication}</p>}
+            </div>
         </div>
     );
 }
@@ -266,29 +269,30 @@ function MessageBubble({ item, org }) {
     const failed = ['failed', 'undelivered'].includes(item.status);
 
     return (
-        <div className={`flex max-w-[85%] flex-col ${outbound ? 'items-end self-end' : 'items-start'}`}>
+        <div className={`flex max-w-[85%] flex-col md:max-w-[70%] ${outbound ? 'items-end self-end' : 'items-start'}`}>
             {item.media.map((media) =>
                 media.content_type?.startsWith('image/') ? (
                     <a key={media.url} href={media.url} target="_blank" rel="noreferrer">
                         <img src={media.url} alt="Attachment" className="mb-1 max-h-72 rounded-2xl" />
                     </a>
                 ) : (
-                    <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="mb-1 rounded-2xl bg-slate-100 px-3 py-2 text-sm text-blue-600">
-                        📎 Attachment
+                    <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="mb-1 flex items-center gap-1.5 rounded-2xl bg-mist px-3 py-2 text-sm text-brand">
+                        <PaperclipIcon />
+                        Attachment
                     </a>
                 ),
             )}
             {item.body && (
                 <div
-                    className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[15px] leading-snug ${
-                        outbound ? `rounded-br-md text-white ${failed ? 'bg-red-500' : 'bg-blue-600'}` : 'rounded-bl-md bg-slate-100'
+                    className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-snug ${
+                        outbound ? `rounded-br-md text-white ${failed ? 'bg-red-700' : 'bg-brand'}` : 'rounded-bl-md bg-mist'
                     }`}
                 >
                     {item.body}
                 </div>
             )}
             {outbound && (
-                <p className={`mt-0.5 text-[11px] ${failed ? 'text-red-600' : 'text-slate-400'}`}>
+                <p className={`mt-0.5 text-xs ${failed ? 'text-red-700' : 'text-muted'}`}>
                     {failed ? `Not delivered${item.error_code ? ` (${item.error_code})` : ''}` : item.sent_by ? `${item.sent_by} · ${item.status}` : item.status}
                 </p>
             )}
@@ -347,7 +351,7 @@ export default function Thread() {
     }, [data, org.slug, conversationId]);
 
     if (!data) {
-        return <div className="flex flex-1 items-center justify-center text-slate-400">Loading…</div>;
+        return <div className="flex flex-1 items-center justify-center text-muted">Loading…</div>;
     }
 
     const { conversation, timeline } = data;
@@ -397,14 +401,14 @@ export default function Thread() {
 
     return (
         <div className="flex h-full flex-col">
-            <header className="safe-top border-b border-slate-200 bg-white/90 backdrop-blur">
-                <div className="flex items-center gap-2 px-4 py-2">
+            <header className="safe-top border-b border-line bg-white">
+                <div className="flex items-center gap-2 px-4 py-2.5 md:px-6 md:py-3">
                     <BackButton />
                     <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{conversation.name || conversation.phone_display}</p>
+                        <h1 className="truncate text-[17px] font-semibold md:text-xl">{conversation.name || conversation.phone_display}</h1>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                             {conversation.name && (
-                                <a href={`tel:${conversation.phone}`} className="text-xs text-slate-500">
+                                <a href={`tel:${conversation.phone}`} className="text-[13px] text-muted">
                                     {conversation.phone_display}
                                 </a>
                             )}
@@ -420,26 +424,31 @@ export default function Thread() {
                     </div>
                     <button
                         onClick={() => placeCall(conversation.phone, conversation.name || conversation.phone_display)}
-                        className="rounded-full p-2 text-green-600 active:bg-slate-100"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-answer-soft text-answer active:bg-answer-soft/70"
                         aria-label="Call"
                         title="Call as the organization"
                     >
                         <PhoneIcon />
                     </button>
-                    <button onClick={toggleArchive} className="rounded-lg px-3 py-1.5 text-sm text-blue-600 active:bg-slate-100">
-                        {conversation.status === 'archived' ? 'Move to inbox' : 'Archive'}
+                    <button
+                        onClick={toggleArchive}
+                        aria-label={conversation.status === 'archived' ? 'Move to inbox' : 'Archive'}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-mist md:w-auto md:rounded-xl md:border md:border-line md:px-3.5 md:text-[15px] md:text-ink md:hover:bg-mist"
+                    >
+                        <ArchiveIcon className="h-5 w-5 md:hidden" />
+                        <span className="hidden md:inline">{conversation.status === 'archived' ? 'Move to inbox' : 'Archive'}</span>
                     </button>
                 </div>
             </header>
 
-            <div className="flex-1 overflow-y-auto px-4 py-4">
+            <div className="flex-1 overflow-y-auto px-4 py-4 md:px-6">
                 <div className="flex flex-col gap-2">
                     {timeline.map((item, index) => {
                         const previous = timeline[index - 1];
                         const showTime = !previous || new Date(item.at) - new Date(previous.at) > 30 * 60000;
                         return (
                             <div key={`${item.type}-${item.id}`} className="flex flex-col">
-                                {showTime && <p className="my-2 text-center text-[11px] text-slate-400">{fullTime(item.at)}</p>}
+                                {showTime && <p className="my-3 text-center text-[13px] text-muted">{fullTime(item.at)}</p>}
                                 {item.type === 'voicemail' ? (
                                     <VoicemailBubble item={item} />
                                 ) : item.type === 'call' ? (
@@ -482,12 +491,12 @@ export default function Thread() {
                 />
             )}
 
-            <footer className="safe-bottom border-t border-slate-200 bg-white px-3 pt-2">
-                {error && <p className="mb-2 px-1 text-sm text-red-600">{error}</p>}
+            <footer className="safe-bottom border-t border-line bg-white px-3 pt-2 md:px-6 md:pt-3">
+                {error && <p className="mb-2 px-1 text-sm text-red-700">{error}</p>}
                 {conversation.opted_out ? (
-                    <p className="px-1 pb-2 text-center text-sm text-slate-500">This person texted STOP. They need to text START before you can reply.</p>
+                    <p className="px-1 pb-2 text-center text-[15px] text-muted">This person texted STOP. They need to text START before you can reply.</p>
                 ) : !org.can_reply ? (
-                    <p className="px-1 pb-2 text-center text-sm text-slate-500">Replies turn on once texting registration (A2P 10DLC) is approved.</p>
+                    <p className="px-1 pb-2 text-center text-[15px] text-muted">Replies turn on once texting registration (A2P 10DLC) is approved.</p>
                 ) : null}
                 {canReply && (
                     <form onSubmit={send} className="flex items-end gap-2 pb-1">
@@ -498,17 +507,15 @@ export default function Thread() {
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) send(e);
                             }}
-                            placeholder="Text message"
-                            className="max-h-32 min-h-10 flex-1 resize-none rounded-2xl border border-slate-300 px-4 py-2 text-base outline-none focus:border-blue-500"
+                            placeholder={`Text ${conversation.name ? conversation.name.split(/\s+/)[0] : conversation.phone_display}`}
+                            className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border border-line px-4 py-2.5 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
                         />
                         <button
                             disabled={sending || !draft.trim()}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white disabled:opacity-40"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white disabled:opacity-40"
                             aria-label="Send"
                         >
-                            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M12 19V5M5 12l7-7 7 7" />
-                            </svg>
+                            <SendIcon />
                         </button>
                     </form>
                 )}

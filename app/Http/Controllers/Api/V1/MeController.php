@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Services\InboxUpdates;
+use App\Services\LineSchedule;
 use App\Services\WebPushGateway;
 use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class MeController extends Controller
 {
-    public function show(Request $request, WebPushGateway $push): JsonResponse
+    public function show(Request $request, WebPushGateway $push, LineSchedule $schedule): JsonResponse
     {
         $user = $request->user();
 
@@ -35,6 +36,10 @@ class MeController extends Controller
                 'number' => PhoneNumber::display($organization->phone_number),
                 'can_reply' => $organization->sms_outbound_enabled,
                 'unread' => (int) $organization->conversations()->where('status', 'open')->sum('unread_count'),
+                'line' => [
+                    'status' => $schedule->statusAt($organization)->value,
+                    'until' => $schedule->closesAt($organization)?->format('g:i A'),
+                ],
             ])->values(),
         ]);
     }
@@ -42,7 +47,7 @@ class MeController extends Controller
     /**
      * Saves the phone number that rings when this person places a call.
      */
-    public function update(Request $request, WebPushGateway $push): JsonResponse
+    public function update(Request $request, WebPushGateway $push, LineSchedule $schedule): JsonResponse
     {
         $request->validate(['phone' => ['nullable', 'string', 'max:30']]);
         $phone = PhoneNumber::toE164($request->input('phone'));
@@ -53,7 +58,7 @@ class MeController extends Controller
 
         $request->user()->update(['phone' => $phone]);
 
-        return $this->show($request, $push);
+        return $this->show($request, $push, $schedule);
     }
 
     /**

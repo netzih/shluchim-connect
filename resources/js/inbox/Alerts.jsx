@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { BackIcon } from './icons.jsx';
 import { api } from './api.js';
 import { currentSubscription, permission, pushSupport, subscribe, subscriptionBody } from './push.js';
 import { useInbox } from './Shell.jsx';
@@ -9,18 +10,18 @@ function Toggle({ label, hint, checked, onChange, disabled }) {
         <label className="flex items-center justify-between gap-4 px-4 py-3">
             <span>
                 <span className="block">{label}</span>
-                {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+                {hint && <span className="block text-xs text-muted">{hint}</span>}
             </span>
-            <input type="checkbox" className="h-6 w-6 accent-blue-600" checked={checked} onChange={(e) => onChange(e.target.checked)} disabled={disabled} />
+            <input type="checkbox" className="h-6 w-6 accent-brand" checked={checked} onChange={(e) => onChange(e.target.checked)} disabled={disabled} />
         </label>
     );
 }
 
 function Steps({ title, steps }) {
     return (
-        <div className="rounded-xl bg-slate-50 p-4">
+        <div className="rounded-xl bg-mist p-4">
             <p className="mb-2 font-medium">{title}</p>
-            <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-600">
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
                 {steps.map((step) => (
                     <li key={step}>{step}</li>
                 ))}
@@ -55,17 +56,17 @@ function EmailAlerts() {
 
     return (
         <section className="space-y-2">
-            <h2 className="font-semibold">Email</h2>
-            <p className="text-sm text-slate-600">
+            <h2 className="text-lg font-semibold">Email</h2>
+            <p className="text-sm text-muted">
                 Get voicemails by email at {me.email}, with the recording attached{me.organizations.length > 1 ? '. Choose for each organization.' : '.'}
             </p>
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            <div className="divide-y divide-line rounded-xl border border-line">
                 {me.organizations.map((o) => (
                     <label key={o.slug} className="flex items-center justify-between gap-4 px-4 py-3">
                         <span>{me.organizations.length > 1 ? o.name : 'Voicemail emails'}</span>
                         <select
-                            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm"
+                            className="rounded-lg border border-line bg-white px-2 py-1 text-sm"
                             value={o.email_voicemails}
                             onChange={(e) => choose(o.slug, e.target.value)}
                             disabled={saving === o.slug}
@@ -164,34 +165,34 @@ export default function Alerts() {
             />
         );
     } else if (support === 'unsupported') {
-        content = <p className="text-sm text-slate-500">This browser can't show alerts. Try Safari on iPhone (from the Home Screen), or Chrome, Edge or Firefox.</p>;
+        content = <p className="text-sm text-muted">This browser can't show alerts. Try Safari on iPhone (from the Home Screen), or Chrome, Edge or Firefox.</p>;
     } else if (!me.push_public_key) {
-        content = <p className="text-sm text-slate-500">Alerts aren't set up on the server yet.</p>;
+        content = <p className="text-sm text-muted">Alerts aren't set up on the server yet.</p>;
     } else if (subscription === undefined) {
-        content = <p className="text-slate-400">Loading…</p>;
+        content = <p className="text-muted">Loading…</p>;
     } else if (subscription && choices) {
         content = (
             <>
-                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                <div className="divide-y divide-line rounded-xl border border-line">
                     <Toggle label="New texts" checked={choices.texts} onChange={(v) => change('texts', v)} disabled={busy} />
                     <Toggle label="New voicemails" checked={choices.voicemails} onChange={(v) => change('voicemails', v)} disabled={busy} />
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    <button onClick={test} disabled={busy} className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium active:bg-slate-200 disabled:opacity-50">
+                    <button onClick={test} disabled={busy} className="rounded-lg bg-mist px-4 py-2 text-sm font-medium active:bg-line disabled:opacity-50">
                         Send a test alert
                     </button>
-                    <button onClick={turnOff} disabled={busy} className="rounded-lg px-4 py-2 text-sm font-medium text-red-600 active:bg-red-50 disabled:opacity-50">
+                    <button onClick={turnOff} disabled={busy} className="rounded-lg px-4 py-2 text-sm font-medium text-red-700 active:bg-red-50 disabled:opacity-50">
                         Turn off on this device
                     </button>
                 </div>
-                <p className="text-xs text-slate-500">These choices are for this device only. Turn alerts on separately on each phone or computer you use.</p>
+                <p className="text-xs text-muted">These choices are for this device only. Turn alerts on separately on each phone or computer you use.</p>
             </>
         );
     } else {
         content = (
             <>
-                <p className="text-slate-600">Get an alert on this device when someone texts or leaves a voicemail.</p>
-                <button onClick={turnOn} disabled={busy} className="w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white active:bg-blue-700 disabled:opacity-50">
+                <p className="text-muted">Get an alert on this device when someone texts or leaves a voicemail.</p>
+                <button onClick={turnOn} disabled={busy} className="w-full rounded-xl bg-brand px-4 py-3 font-semibold text-white active:bg-brand-deep disabled:opacity-50">
                     {busy ? 'Turning on…' : 'Turn on alerts'}
                 </button>
             </>
@@ -200,19 +201,17 @@ export default function Alerts() {
 
     return (
         <div className="flex h-full flex-col">
-            <header className="safe-top border-b border-slate-200 bg-white/90 backdrop-blur">
-                <div className="flex items-center gap-2 px-4 py-3">
-                    <Link to="/app" className="-ml-2 rounded-full p-2 text-blue-600 active:bg-slate-100 md:hidden" aria-label="Back">
-                        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M15 18l-6-6 6-6" />
-                        </svg>
+            <header className="safe-top border-b border-line">
+                <div className="flex items-center gap-1 px-4 pb-3 pt-4 md:px-6">
+                    <Link to="/app/me" className="-ml-3 flex h-11 w-11 items-center justify-center rounded-full text-brand active:bg-mist md:hidden" aria-label="Back to You">
+                        <BackIcon />
                     </Link>
-                    <h1 className="text-lg font-semibold">Alerts</h1>
+                    <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-2xl">Alerts</h1>
                 </div>
             </header>
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-                <h2 className="font-semibold">This device</h2>
-                {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+            <div className="mx-auto w-full max-w-xl flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
+                <h2 className="text-lg font-semibold">This device</h2>
+                {notice && <p className="rounded-lg bg-answer-soft px-3 py-2 text-sm text-answer">{notice}</p>}
                 {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                 {content}
                 {support === 'supported' && permission() === 'denied' && (
