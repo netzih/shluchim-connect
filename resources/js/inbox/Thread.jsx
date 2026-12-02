@@ -264,6 +264,87 @@ function SavedReplyPicker({ org, onChoose, onClose }) {
     );
 }
 
+const CRM_STATUS = {
+    matched: 'Linked to a CRM contact',
+    unmatched: 'Not in the CRM yet',
+    ambiguous: 'Several CRM contacts have this number',
+};
+
+function monthYear(iso) {
+    return new Date(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+}
+
+function shortDate(iso) {
+    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
+ * Who this person is to the organization: their CRM record, gifts and the team's notes.
+ * A side column on wide screens, and a sheet on phones.
+ */
+function PersonDetails({ conversation, person, notes }) {
+    const { crm } = conversation;
+
+    return (
+        <div className="space-y-6">
+            <section>
+                <h2 className="text-lg font-semibold">{conversation.name || conversation.phone_display}</h2>
+                <a href={`tel:${conversation.phone}`} className="block text-[15px] text-brand">
+                    {conversation.phone_display}
+                </a>
+                {person?.first_contact_at && <p className="text-[13px] text-muted">In touch since {monthYear(person.first_contact_at)}</p>}
+            </section>
+
+            {crm.connected && (
+                <section className="space-y-1">
+                    <h3 className="text-[13px] font-semibold text-muted">CRM</h3>
+                    <p className="text-[15px]">{CRM_STATUS[crm.status] ?? 'Not checked yet'}</p>
+                    {crm.status === 'matched' && crm.url && (
+                        <a href={crm.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[15px] font-medium text-brand">
+                            Open their record
+                            <ExternalIcon />
+                        </a>
+                    )}
+                </section>
+            )}
+
+            <section className="space-y-1">
+                <h3 className="text-[13px] font-semibold text-muted">Gifts</h3>
+                {person?.gifts.count > 0 ? (
+                    <>
+                        <p className="text-[15px]">
+                            {person.gifts.count === 1 ? '1 gift' : `${person.gifts.count} gifts`}, {person.gifts.total} in all
+                        </p>
+                        {person.gifts.last_at && <p className="text-[13px] text-muted">Last gift {shortDate(person.gifts.last_at)}</p>}
+                    </>
+                ) : (
+                    !person?.monthly && <p className="text-[15px] text-muted">No gifts yet</p>
+                )}
+                {person?.monthly && (
+                    <p className="text-[15px]">
+                        Gives <strong className="font-semibold">{person.monthly.amount} a month</strong>
+                        {person.monthly.status === 'paused' && <span className="text-brass-ink"> (paused: their card needs updating)</span>}
+                    </p>
+                )}
+            </section>
+
+            <section className="space-y-2">
+                <h3 className="text-[13px] font-semibold text-muted">Notes for the team</h3>
+                {notes.length === 0 && <p className="text-[15px] text-muted">No notes yet. Switch the reply box to Note to add one.</p>}
+                {notes.map((note) => (
+                    <div key={note.id} className="space-y-0.5">
+                        <p className="whitespace-pre-wrap break-words text-[15px]">{note.body}</p>
+                        <p className="text-[13px] text-muted">
+                            {note.written_by ? `${note.written_by}, ` : ''}
+                            {shortDate(note.at)}
+                        </p>
+                    </div>
+                ))}
+            </section>
+        </div>
+    );
+}
+
 function NoteEntry({ item, onDelete }) {
     return (
         <div className="mx-auto w-full max-w-[90%] rounded-2xl border border-dashed border-muted/50 bg-white px-4 py-3 md:max-w-[70%]">
@@ -394,6 +475,7 @@ export default function Thread() {
     const [adding, setAdding] = useState(false);
     const [pickingReply, setPickingReply] = useState(false);
     const [mode, setMode] = useState('text');
+    const [showingPerson, setShowingPerson] = useState(false);
     const [checking, setChecking] = useState(false);
     const [crmNote, setCrmNote] = useState('');
     const bottom = useRef(null);
@@ -438,7 +520,8 @@ export default function Thread() {
         return <div className="flex flex-1 items-center justify-center text-muted">Loading…</div>;
     }
 
-    const { conversation, timeline } = data;
+    const { conversation, timeline, person } = data;
+    const notes = timeline.filter((item) => item.type === 'note').reverse().slice(0, 5);
     const canReply = org.can_reply && !conversation.opted_out;
     const writingNote = mode === 'note' || !canReply;
 
@@ -501,171 +584,192 @@ export default function Thread() {
     }
 
     return (
-        <div className="flex h-full flex-col">
-            <header className="safe-top border-b border-line bg-white">
-                <div className="flex items-center gap-2 px-4 py-2.5 md:px-6 md:py-3">
-                    <BackButton />
-                    <div className="min-w-0 flex-1">
-                        <h1 className="truncate text-[17px] font-semibold md:text-xl">{conversation.name || conversation.phone_display}</h1>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {conversation.name && (
-                                <a href={`tel:${conversation.phone}`} className="text-[13px] text-muted">
-                                    {conversation.phone_display}
-                                </a>
-                            )}
-                            <CrmBadge
-                                crm={conversation.crm}
-                                checking={checking}
-                                note={crmNote}
-                                onRematch={rematch}
-                                onChoose={() => setPicking(true)}
-                                onAdd={() => setAdding(true)}
-                            />
-                        </div>
-                    </div>
-                    <button
-                        onClick={() => placeCall(conversation.phone, conversation.name || conversation.phone_display)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-answer-soft text-answer active:bg-answer-soft/70"
-                        aria-label="Call"
-                        title="Call as the organization"
-                    >
-                        <PhoneIcon />
-                    </button>
-                    <button
-                        onClick={toggleArchive}
-                        aria-label={conversation.status === 'archived' ? 'Move to inbox' : 'Archive'}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-mist md:w-auto md:rounded-xl md:border md:border-line md:px-3.5 md:text-[15px] md:text-ink md:hover:bg-mist"
-                    >
-                        <ArchiveIcon className="h-5 w-5 md:hidden" />
-                        <span className="hidden md:inline">{conversation.status === 'archived' ? 'Move to inbox' : 'Archive'}</span>
-                    </button>
-                </div>
-            </header>
-
-            <div className="flex-1 overflow-y-auto px-4 py-4 md:px-6">
-                <div className="flex flex-col gap-2">
-                    {timeline.map((item, index) => {
-                        const previous = timeline[index - 1];
-                        const showTime = !previous || new Date(item.at) - new Date(previous.at) > 30 * 60000;
-                        return (
-                            <div key={`${item.type}-${item.id}`} className="flex flex-col">
-                                {showTime && <p className="my-3 text-center text-[13px] text-muted">{fullTime(item.at)}</p>}
-                                {item.type === 'voicemail' ? (
-                                    <VoicemailBubble item={item} />
-                                ) : item.type === 'call' ? (
-                                    <CallBubble item={item} />
-                                ) : item.type === 'donation' ? (
-                                    <DonationEntry item={item} />
-                                ) : item.type === 'note' ? (
-                                    <NoteEntry item={item} onDelete={deleteNote} />
-                                ) : (
-                                    <MessageBubble item={item} org={org} />
+        <div className="flex h-full">
+            <div className="flex min-w-0 flex-1 flex-col">
+                <header className="safe-top border-b border-line bg-white">
+                    <div className="flex items-center gap-2 px-4 py-2.5 md:px-6 md:py-3">
+                        <BackButton />
+                        <div className="min-w-0 flex-1">
+                            <h1 className="truncate text-[17px] font-semibold md:text-xl">
+                                <button onClick={() => setShowingPerson(true)} className="max-w-full truncate text-left xl:pointer-events-none" aria-label={`About ${conversation.name || conversation.phone_display}`}>
+                                    {conversation.name || conversation.phone_display}
+                                </button>
+                            </h1>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                {conversation.name && (
+                                    <a href={`tel:${conversation.phone}`} className="text-[13px] text-muted">
+                                        {conversation.phone_display}
+                                    </a>
                                 )}
+                                <CrmBadge
+                                    crm={conversation.crm}
+                                    checking={checking}
+                                    note={crmNote}
+                                    onRematch={rematch}
+                                    onChoose={() => setPicking(true)}
+                                    onAdd={() => setAdding(true)}
+                                />
                             </div>
-                        );
-                    })}
+                        </div>
+                        <button
+                            onClick={() => placeCall(conversation.phone, conversation.name || conversation.phone_display)}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-answer-soft text-answer active:bg-answer-soft/70"
+                            aria-label="Call"
+                            title="Call as the organization"
+                        >
+                            <PhoneIcon />
+                        </button>
+                        <button
+                            onClick={toggleArchive}
+                            aria-label={conversation.status === 'archived' ? 'Move to inbox' : 'Archive'}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-mist md:w-auto md:rounded-xl md:border md:border-line md:px-3.5 md:text-[15px] md:text-ink md:hover:bg-mist"
+                        >
+                            <ArchiveIcon className="h-5 w-5 md:hidden" />
+                            <span className="hidden md:inline">{conversation.status === 'archived' ? 'Move to inbox' : 'Archive'}</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div className="flex-1 overflow-y-auto px-4 py-4 md:px-6">
+                    <div className="flex flex-col gap-2">
+                        {timeline.map((item, index) => {
+                            const previous = timeline[index - 1];
+                            const showTime = !previous || new Date(item.at) - new Date(previous.at) > 30 * 60000;
+                            return (
+                                <div key={`${item.type}-${item.id}`} className="flex flex-col">
+                                    {showTime && <p className="my-3 text-center text-[13px] text-muted">{fullTime(item.at)}</p>}
+                                    {item.type === 'voicemail' ? (
+                                        <VoicemailBubble item={item} />
+                                    ) : item.type === 'call' ? (
+                                        <CallBubble item={item} />
+                                    ) : item.type === 'donation' ? (
+                                        <DonationEntry item={item} />
+                                    ) : item.type === 'note' ? (
+                                        <NoteEntry item={item} onDelete={deleteNote} />
+                                    ) : (
+                                        <MessageBubble item={item} org={org} />
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <div ref={bottom} />
                 </div>
-                <div ref={bottom} />
+
+                {picking && (
+                    <ContactPicker
+                        org={org}
+                        conversationId={conversationId}
+                        onClose={() => setPicking(false)}
+                        onChosen={async () => {
+                            setPicking(false);
+                            setData(await api.conversation(org.slug, conversationId));
+                            refreshList();
+                        }}
+                    />
+                )}
+
+                {pickingReply && (
+                    <SavedReplyPicker
+                        org={org}
+                        onClose={() => setPickingReply(false)}
+                        onChoose={(body) => {
+                            setDraft(fillSavedReply(body, conversation.name));
+                            setPickingReply(false);
+                        }}
+                    />
+                )}
+
+                {adding && (
+                    <AddContactForm
+                        org={org}
+                        conversation={conversation}
+                        onClose={() => setAdding(false)}
+                        onAdded={async () => {
+                            setAdding(false);
+                            setData(await api.conversation(org.slug, conversationId));
+                            refreshList();
+                        }}
+                    />
+                )}
+
+                <footer className="safe-bottom border-t border-line bg-white px-3 pt-2 md:px-6 md:pt-3">
+                    {error && <p className="mb-2 px-1 text-sm text-red-700">{error}</p>}
+                    {!canReply && (
+                        <p className="px-1 pb-2 text-center text-[15px] text-muted">
+                            {conversation.opted_out
+                                ? 'This person texted STOP. They need to text START before you can reply.'
+                                : 'Replies turn on once texting registration (A2P 10DLC) is approved.'}{' '}
+                            You can still leave a note for the team.
+                        </p>
+                    )}
+                    <div className="flex items-center gap-1.5 pb-2">
+                        {canReply && (
+                            <div className="mr-1 flex rounded-full bg-mist p-0.5 text-[13px]" role="radiogroup" aria-label="Write">
+                                {[
+                                    ['text', 'Text'],
+                                    ['note', 'Note'],
+                                ].map(([value, label]) => (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={mode === value}
+                                        onClick={() => setMode(value)}
+                                        className={`rounded-full px-3 py-1 font-medium ${mode === value ? 'bg-white text-ink shadow-sm' : 'text-muted'}`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        {canReply && !writingNote && (
+                            <button type="button" onClick={() => setPickingReply(true)} className="rounded-full border border-line px-3 py-1 text-[13px] font-medium active:bg-mist md:hover:bg-mist">
+                                Saved replies
+                            </button>
+                        )}
+                    </div>
+                    <form onSubmit={send} className="flex items-end gap-2 pb-1">
+                        <label className="flex flex-1">
+                            <span className="sr-only">{writingNote ? 'Note for the team' : 'Text message'}</span>
+                            <textarea
+                                rows={1}
+                                value={draft}
+                                onChange={(e) => setDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) send(e);
+                                }}
+                                placeholder={writingNote ? 'Note only your team can see' : `Text ${conversation.name ? conversation.name.split(/\s+/)[0] : conversation.phone_display}`}
+                                className={`max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border px-4 py-2.5 text-base outline-none focus:ring-2 ${
+                                    writingNote ? 'border-dashed border-muted/60 bg-mist focus:ring-line' : 'border-line focus:border-brand focus:ring-brand-soft'
+                                }`}
+                            />
+                        </label>
+                        <button
+                            disabled={sending || !draft.trim()}
+                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${writingNote ? 'bg-ink' : 'bg-brand'}`}
+                            aria-label={writingNote ? 'Save note' : 'Send'}
+                        >
+                            <SendIcon />
+                        </button>
+                    </form>
+                </footer>
             </div>
 
-            {picking && (
-                <ContactPicker
-                    org={org}
-                    conversationId={conversationId}
-                    onClose={() => setPicking(false)}
-                    onChosen={async () => {
-                        setPicking(false);
-                        setData(await api.conversation(org.slug, conversationId));
-                        refreshList();
-                    }}
-                />
-            )}
+            <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-line bg-white p-6 xl:block" aria-label="About this person">
+                <PersonDetails conversation={conversation} person={person} notes={notes} />
+            </aside>
 
-            {pickingReply && (
-                <SavedReplyPicker
-                    org={org}
-                    onClose={() => setPickingReply(false)}
-                    onChoose={(body) => {
-                        setDraft(fillSavedReply(body, conversation.name));
-                        setPickingReply(false);
-                    }}
-                />
-            )}
-
-            {adding && (
-                <AddContactForm
-                    org={org}
-                    conversation={conversation}
-                    onClose={() => setAdding(false)}
-                    onAdded={async () => {
-                        setAdding(false);
-                        setData(await api.conversation(org.slug, conversationId));
-                        refreshList();
-                    }}
-                />
-            )}
-
-            <footer className="safe-bottom border-t border-line bg-white px-3 pt-2 md:px-6 md:pt-3">
-                {error && <p className="mb-2 px-1 text-sm text-red-700">{error}</p>}
-                {!canReply && (
-                    <p className="px-1 pb-2 text-center text-[15px] text-muted">
-                        {conversation.opted_out
-                            ? 'This person texted STOP. They need to text START before you can reply.'
-                            : 'Replies turn on once texting registration (A2P 10DLC) is approved.'}{' '}
-                        You can still leave a note for the team.
-                    </p>
-                )}
-                <div className="flex items-center gap-1.5 pb-2">
-                    {canReply && (
-                        <div className="mr-1 flex rounded-full bg-mist p-0.5 text-[13px]" role="radiogroup" aria-label="Write">
-                            {[
-                                ['text', 'Text'],
-                                ['note', 'Note'],
-                            ].map(([value, label]) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={mode === value}
-                                    onClick={() => setMode(value)}
-                                    className={`rounded-full px-3 py-1 font-medium ${mode === value ? 'bg-white text-ink shadow-sm' : 'text-muted'}`}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                    {canReply && !writingNote && (
-                        <button type="button" onClick={() => setPickingReply(true)} className="rounded-full border border-line px-3 py-1 text-[13px] font-medium active:bg-mist md:hover:bg-mist">
-                            Saved replies
+            {showingPerson && (
+                <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 md:items-center xl:hidden" onClick={() => setShowingPerson(false)}>
+                    <div className="safe-bottom max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+                        <PersonDetails conversation={conversation} person={person} notes={notes} />
+                        <button onClick={() => setShowingPerson(false)} className="mt-6 w-full rounded-xl bg-mist px-4 py-3 font-medium active:bg-line">
+                            Done
                         </button>
-                    )}
+                    </div>
                 </div>
-                <form onSubmit={send} className="flex items-end gap-2 pb-1">
-                    <label className="flex flex-1">
-                        <span className="sr-only">{writingNote ? 'Note for the team' : 'Text message'}</span>
-                        <textarea
-                            rows={1}
-                            value={draft}
-                            onChange={(e) => setDraft(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) send(e);
-                            }}
-                            placeholder={writingNote ? 'Note only your team can see' : `Text ${conversation.name ? conversation.name.split(/\s+/)[0] : conversation.phone_display}`}
-                            className={`max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border px-4 py-2.5 text-base outline-none focus:ring-2 ${
-                                writingNote ? 'border-dashed border-muted/60 bg-mist focus:ring-line' : 'border-line focus:border-brand focus:ring-brand-soft'
-                            }`}
-                        />
-                    </label>
-                    <button
-                        disabled={sending || !draft.trim()}
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${writingNote ? 'bg-ink' : 'bg-brand'}`}
-                        aria-label={writingNote ? 'Save note' : 'Send'}
-                    >
-                        <SendIcon />
-                    </button>
-                </form>
-            </footer>
+            )}
         </div>
     );
 }

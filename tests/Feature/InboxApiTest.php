@@ -9,6 +9,7 @@ use App\Models\ConversationNote;
 use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Organization;
+use App\Models\RecurringGift;
 use App\Models\SavedReply;
 use App\Models\User;
 use App\Models\Voicemail;
@@ -140,6 +141,22 @@ class InboxApiTest extends TestCase
             ->assertJsonPath('timeline.1.source', 'Text')
             ->assertJsonPath('timeline.1.card', 'Visa ending 4242')
             ->assertJsonPath('timeline.1.receipt_sent', true);
+    }
+
+    public function test_the_person_panel_sums_their_gifts_and_shows_a_monthly_gift(): void
+    {
+        Sanctum::actingAs($this->user);
+        Donation::factory()->for($this->organization)->create(['conversation_id' => $this->conversation->id, 'amount_cents' => 3600]);
+        Donation::factory()->for($this->organization)->create(['conversation_id' => $this->conversation->id, 'amount_cents' => 1850]);
+        Donation::factory()->for($this->organization)->create(['conversation_id' => $this->conversation->id, 'amount_cents' => 10000, 'status' => 'declined']);
+        RecurringGift::factory()->for($this->organization)->create(['conversation_id' => $this->conversation->id, 'amount_cents' => 1800, 'status' => 'active']);
+
+        $this->getJson($this->api('conversations.show', ['conversation' => $this->conversation->id]))
+            ->assertOk()
+            ->assertJsonPath('person.gifts.count', 2)
+            ->assertJsonPath('person.gifts.total', '$54.50')
+            ->assertJsonPath('person.monthly.amount', '$18')
+            ->assertJsonPath('person.monthly.status', 'active');
     }
 
     public function test_replies_are_blocked_until_texting_is_enabled(): void

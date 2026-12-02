@@ -19,6 +19,7 @@ use App\Jobs\SyncVoicemailToCrm;
 use App\Models\Call;
 use App\Models\Conversation;
 use App\Models\ConversationNote;
+use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\Voicemail;
@@ -78,7 +79,29 @@ class ConversationController extends Controller
         return response()->json([
             'conversation' => (new ConversationResource($conversation->load('organization')))->resolve(),
             'timeline' => $timeline,
+            'person' => $this->personSummary($conversation),
         ]);
+    }
+
+    /**
+     * What the side panel shows about this person: their gifts, any monthly gift, and when they first got in touch.
+     *
+     * @return array{first_contact_at: ?string, gifts: array{count: int, total: string, last_at: ?string}, monthly: ?array{amount: string, status: string}}
+     */
+    private function personSummary(Conversation $conversation): array
+    {
+        $gifts = $conversation->donations()->where('status', 'succeeded');
+        $monthly = $conversation->recurringGifts()->whereIn('status', ['active', 'paused'])->latest()->first();
+
+        return [
+            'first_contact_at' => $conversation->created_at?->toIso8601String(),
+            'gifts' => [
+                'count' => (clone $gifts)->count(),
+                'total' => Donation::dollars((int) (clone $gifts)->sum('amount_cents')),
+                'last_at' => (clone $gifts)->latest()->first()?->created_at?->toIso8601String(),
+            ],
+            'monthly' => $monthly ? ['amount' => $monthly->amountForDisplay(), 'status' => $monthly->status] : null,
+        ];
     }
 
     public function reply(Request $request, Organization $organization, Conversation $conversation, MessageSender $sender): JsonResponse

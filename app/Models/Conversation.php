@@ -154,6 +154,11 @@ class Conversation extends Model
         return $this->hasMany(Donation::class);
     }
 
+    public function recurringGifts(): HasMany
+    {
+        return $this->hasMany(RecurringGift::class);
+    }
+
     public function isOptedOut(): bool
     {
         return $this->opted_out_at !== null;
