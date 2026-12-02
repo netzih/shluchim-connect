@@ -3,10 +3,12 @@
 use App\Http\Controllers\GiveController;
 use App\Http\Controllers\InboxSessionController;
 use App\Http\Controllers\MonthlyGiftController;
+use App\Http\Controllers\SignupRequestController;
 use App\Http\Controllers\VoicemailAudioController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/app');
+Route::view('/', 'landing')->name('home');
+Route::post('/get-started', [SignupRequestController::class, 'store'])->middleware('throttle:5,1')->name('signup.store');
 
 Route::post('/app/session', [InboxSessionController::class, 'store'])->middleware('throttle:10,1')->name('inbox.login');
 Route::delete('/app/session', [InboxSessionController::class, 'destroy'])->name('inbox.logout');

@@ -35,6 +35,11 @@ return [
         ],
     ],
 
+    'connect' => [
+        // Where the landing page's "Get started" form is emailed.
+        'signup_email' => env('SIGNUP_EMAIL'),
+    ],
+
     'webpush' => [
         'public_key' => env('VAPID_PUBLIC_KEY'),
         'private_key' => env('VAPID_PRIVATE_KEY'),

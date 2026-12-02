@@ -19,11 +19,6 @@ class InboxPageTest extends TestCase
         $this->get('/app/c/12')->assertOk();
     }
 
-    public function test_root_redirects_to_the_inbox(): void
-    {
-        $this->get('/')->assertRedirect('/app');
-    }
-
     public function test_sign_in_with_correct_and_wrong_passwords(): void
     {
         $user = User::factory()->create(['password' => 'correct-horse']);
