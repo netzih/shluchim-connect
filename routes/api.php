@@ -31,6 +31,8 @@ Route::prefix('v1')->name('api.v1.')->middleware('auth:sanctum')->group(function
             Route::patch('conversations/{conversation}', [ConversationController::class, 'update'])->name('conversations.update');
             Route::post('conversations/{conversation}/messages', [ConversationController::class, 'reply'])->name('conversations.reply');
             Route::post('conversations/{conversation}/read', [ConversationController::class, 'read'])->name('conversations.read');
+            Route::post('conversations/{conversation}/block', [ConversationController::class, 'block'])->name('conversations.block');
+            Route::delete('conversations/{conversation}/block', [ConversationController::class, 'unblock'])->name('conversations.unblock');
             Route::post('conversations/{conversation}/notes', [ConversationController::class, 'storeNote'])->name('conversations.notes.store');
             Route::delete('conversations/{conversation}/notes/{note}', [ConversationController::class, 'destroyNote'])->name('conversations.notes.destroy');
             Route::post('conversations/{conversation}/rematch', [ConversationController::class, 'rematch'])->name('conversations.rematch');

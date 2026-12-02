@@ -46,7 +46,10 @@ class InboundMessages
             ],
         );
 
-        if ($message->wasRecentlyCreated) {
+        if ($message->wasRecentlyCreated && $conversation->isBlocked()) {
+            // Kept for the record, but no inbox entry, alert, CRM note or text-to-give.
+            $this->applyOptOutKeywords($conversation, $body);
+        } elseif ($message->wasRecentlyCreated) {
             $this->applyOptOutKeywords($conversation, $body);
             $conversation->recordInbound($body !== '' ? $body : '📎 Attachment');
             SyncMessageToCrm::dispatch($message);

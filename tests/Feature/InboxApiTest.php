@@ -289,6 +289,22 @@ class InboxApiTest extends TestCase
         $this->deleteJson($this->api('conversations.notes.destroy', ['conversation' => $this->conversation->id, 'note' => $other->id]))->assertNotFound();
     }
 
+    public function test_blocking_archives_the_conversation_and_unblocking_lifts_it(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->conversation->recordInbound('Spam');
+
+        $this->postJson($this->api('conversations.block', ['conversation' => $this->conversation->id]))
+            ->assertOk()
+            ->assertJsonPath('data.blocked', true)
+            ->assertJsonPath('data.status', 'archived')
+            ->assertJsonPath('data.needs_reply', false);
+
+        $this->deleteJson($this->api('conversations.unblock', ['conversation' => $this->conversation->id]))
+            ->assertOk()
+            ->assertJsonPath('data.blocked', false);
+    }
+
     public function test_reading_and_archiving(): void
     {
         Sanctum::actingAs($this->user);

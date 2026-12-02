@@ -62,6 +62,19 @@ class SmsFlowTest extends TestCase
         Queue::assertPushed(SyncMessageToCrm::class);
     }
 
+    public function test_texts_from_a_blocked_number_stay_out_of_the_inbox(): void
+    {
+        Conversation::factory()->for($this->organization)->create(['phone' => '+14155550123'])->block();
+
+        $this->textIn('Buy cheap watches')->assertOk();
+
+        $conversation = Conversation::sole();
+        $this->assertSame('archived', $conversation->status);
+        $this->assertSame(0, $conversation->unread_count);
+        $this->assertDatabaseHas('messages', ['provider_sid' => 'SM1']);
+        Queue::assertNotPushed(SyncMessageToCrm::class);
+    }
+
     public function test_twilio_retries_do_not_duplicate_messages(): void
     {
         $this->textIn('Hello');

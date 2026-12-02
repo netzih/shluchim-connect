@@ -282,7 +282,7 @@ function shortDate(iso) {
  * Who this person is to the organization: their CRM record, gifts and the team's notes.
  * A side column on wide screens, and a sheet on phones.
  */
-function PersonDetails({ conversation, person, notes }) {
+function PersonDetails({ conversation, person, notes, onToggleBlock }) {
     const { crm } = conversation;
 
     return (
@@ -340,6 +340,13 @@ function PersonDetails({ conversation, person, notes }) {
                         </p>
                     </div>
                 ))}
+            </section>
+
+            <section className="space-y-1 border-t border-line pt-4">
+                {conversation.blocked && <p className="text-[15px]">This number is blocked. Its calls get a busy signal and its texts stay out of the inbox.</p>}
+                <button onClick={onToggleBlock} className={`text-[15px] font-medium ${conversation.blocked ? 'text-brand' : 'text-red-700'}`}>
+                    {conversation.blocked ? 'Unblock this number' : 'Block this number'}
+                </button>
             </section>
         </div>
     );
@@ -548,6 +555,20 @@ export default function Thread() {
         }
     }
 
+    async function toggleBlock() {
+        const blocking = !conversation.blocked;
+        if (blocking && !window.confirm(`Block ${conversation.name || conversation.phone_display}? Their calls will get a busy signal and their texts won't reach the inbox.`)) return;
+        try {
+            await (blocking ? api.block : api.unblock)(org.slug, conversationId);
+            setData(await api.conversation(org.slug, conversationId));
+            setShowingPerson(false);
+            refreshList();
+            refreshMe();
+        } catch (e) {
+            setError(e.message);
+        }
+    }
+
     async function deleteNote(note) {
         if (!window.confirm('Delete this note?')) return;
         try {
@@ -630,6 +651,9 @@ export default function Thread() {
                     </div>
                 </header>
 
+                {conversation.blocked && (
+                    <p className="border-b border-line bg-red-50 px-4 py-2 text-[15px] text-red-800 md:px-6">This number is blocked. Its calls get a busy signal and its texts stay out of the inbox.</p>
+                )}
                 <div className="flex-1 overflow-y-auto px-4 py-4 md:px-6">
                     <div className="flex flex-col gap-2">
                         {timeline.map((item, index) => {
@@ -757,13 +781,13 @@ export default function Thread() {
             </div>
 
             <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-line bg-white p-6 xl:block" aria-label="About this person">
-                <PersonDetails conversation={conversation} person={person} notes={notes} />
+                <PersonDetails conversation={conversation} person={person} notes={notes} onToggleBlock={toggleBlock} />
             </aside>
 
             {showingPerson && (
                 <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 md:items-center xl:hidden" onClick={() => setShowingPerson(false)}>
                     <div className="safe-bottom max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-                        <PersonDetails conversation={conversation} person={person} notes={notes} />
+                        <PersonDetails conversation={conversation} person={person} notes={notes} onToggleBlock={toggleBlock} />
                         <button onClick={() => setShowingPerson(false)} className="mt-6 w-full rounded-xl bg-mist px-4 py-3 font-medium active:bg-line">
                             Done
                         </button>

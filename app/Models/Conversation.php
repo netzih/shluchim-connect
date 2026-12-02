@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AnnouncesInboxChanges;
+use App\Support\PhoneNumber;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,6 +39,7 @@ class Conversation extends Model
             'last_activity_at' => 'datetime',
             'opted_out_at' => 'datetime',
             'awaiting_reply_since' => 'datetime',
+            'blocked_at' => 'datetime',
             'pending_gift_at' => 'datetime',
             'give_token_at' => 'datetime',
             'pending_gift_cents' => 'integer',
@@ -161,6 +163,35 @@ class Conversation extends Model
     public function recurringGifts(): HasMany
     {
         return $this->hasMany(RecurringGift::class);
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
+    /**
+     * Whether calls and texts from this number should be turned away.
+     */
+    public static function isBlockedNumber(Organization $organization, ?string $phone): bool
+    {
+        $phone = PhoneNumber::toE164($phone);
+
+        return $phone !== null && $organization->conversations()->where('phone', $phone)->whereNotNull('blocked_at')->exists();
+    }
+
+    /**
+     * Blocks this number: its calls are turned away and its texts are kept out of the inbox, with no alerts.
+     */
+    public function block(): void
+    {
+        $this->forceFill(['blocked_at' => now(), 'status' => 'archived', 'unread_count' => 0, 'awaiting_reply_since' => null])->save();
+        Call::query()->missed()->where('organization_id', $this->organization_id)->where('from', $this->phone)->update(['handled_at' => now()]);
+    }
+
+    public function unblock(): void
+    {
+        $this->forceFill(['blocked_at' => null])->save();
     }
 
     public function isOptedOut(): bool

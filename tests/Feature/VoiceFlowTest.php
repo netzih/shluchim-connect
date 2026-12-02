@@ -6,6 +6,7 @@ use App\Jobs\EmailVoicemailAlert;
 use App\Jobs\SendPushAlert;
 use App\Jobs\SyncVoicemailToCrm;
 use App\Models\Call;
+use App\Models\Conversation;
 use App\Models\Extension;
 use App\Models\Organization;
 use App\Models\Voicemail;
@@ -54,6 +55,18 @@ class VoiceFlowTest extends TestCase
     public function test_rejects_requests_with_a_bad_signature(): void
     {
         $this->twilioPost('incoming', token: 'wrong-token')->assertForbidden();
+    }
+
+    public function test_calls_from_a_blocked_number_are_turned_away_without_logging(): void
+    {
+        $this->at('2026-11-23 10:00');
+        Conversation::factory()->for($this->organization)->create(['phone' => '+14155550123'])->block();
+
+        $this->twilioPost('incoming')
+            ->assertSee('<Reject reason="busy"/>', false)
+            ->assertDontSee('<Gather', false);
+
+        $this->assertDatabaseCount('calls', 0);
     }
 
     public function test_plays_the_menu_during_office_hours(): void

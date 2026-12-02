@@ -149,6 +149,20 @@ class ConversationController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function block(Organization $organization, Conversation $conversation): ConversationResource
+    {
+        $conversation->block();
+
+        return new ConversationResource($conversation->load('organization'));
+    }
+
+    public function unblock(Organization $organization, Conversation $conversation): ConversationResource
+    {
+        $conversation->unblock();
+
+        return new ConversationResource($conversation->load('organization'));
+    }
+
     public function read(Organization $organization, Conversation $conversation): JsonResponse
     {
         $conversation->forceFill(['unread_count' => 0])->save();

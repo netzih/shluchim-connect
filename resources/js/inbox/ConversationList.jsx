@@ -148,7 +148,10 @@ export default function ConversationList() {
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     <span className="flex items-baseline justify-between gap-2">
-                                        <span className={`truncate text-[17px] ${unread ? 'font-semibold' : 'font-medium'}`}>{c.name || c.phone_display}</span>
+                                        <span className={`truncate text-[17px] ${unread ? 'font-semibold' : 'font-medium'}`}>
+                                            {c.name || c.phone_display}
+                                            {c.blocked && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 align-middle text-xs font-medium text-red-800">Blocked</span>}
+                                        </span>
                                         <span className="shrink-0 text-[13px] text-muted">{relativeTime(c.last_activity_at)}</span>
                                     </span>
                                     <span className={`block truncate text-[15px] ${unread ? 'text-ink' : 'text-muted'}`}>

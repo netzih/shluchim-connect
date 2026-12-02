@@ -33,8 +33,15 @@ class VoiceController extends Controller
 
     public function incoming(Request $request, Organization $organization): Response
     {
-        $call = $this->callFor($request, $organization);
         $response = new VoiceResponse;
+
+        if (Conversation::isBlockedNumber($organization, $request->input('From'))) {
+            $response->reject(['reason' => 'busy']);
+
+            return $this->twiml($response);
+        }
+
+        $call = $this->callFor($request, $organization);
 
         switch ($this->schedule->statusAt($organization)) {
             case LineStatus::Shabbos:
