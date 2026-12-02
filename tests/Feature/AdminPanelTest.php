@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Tenancy\EditOrganization;
 use App\Filament\Resources\Extensions\Pages\CreateExtension;
 use App\Filament\Resources\Extensions\Pages\ListExtensions;
 use App\Filament\Resources\SavedReplies\Pages\CreateSavedReply;
+use App\Filament\Widgets\ActivityStats;
+use App\Filament\Widgets\MenuOptionActivity;
+use App\Filament\Widgets\TeamActivity;
+use App\Models\Call;
 use App\Models\Extension;
 use App\Models\Organization;
 use App\Models\User;
@@ -77,6 +82,23 @@ class AdminPanelTest extends TestCase
 
         $undoRepeaterFake();
         $this->assertSame(['+15105553122', '+15105553123'], Extension::where('digit', 3)->sole()->also_ring);
+    }
+
+    public function test_the_activity_page_shows_this_weeks_numbers(): void
+    {
+        $extension = Extension::factory()->for($this->organization)->create(['digit' => 1, 'name' => 'Rabbi Test']);
+        Call::create(['organization_id' => $this->organization->id, 'call_sid' => 'CA1', 'from' => '+15105550123', 'extension_id' => $extension->id, 'accepted' => true, 'outcome' => 'answered']);
+
+        $this->get(Dashboard::getUrl())->assertOk()->assertSee('Activity');
+
+        Livewire::test(ActivityStats::class, ['pageFilters' => ['period' => 'this_week']])
+            ->assertSee('Calls in')
+            ->assertSee('1 answered');
+        Livewire::test(MenuOptionActivity::class, ['pageFilters' => ['period' => 'this_week']])
+            ->assertCanSeeTableRecords([$extension])
+            ->assertTableColumnStateSet('answered_count', 1, $extension);
+        Livewire::test(TeamActivity::class, ['pageFilters' => ['period' => 'last_month']])
+            ->assertCanSeeTableRecords([$this->owner]);
     }
 
     public function test_owner_can_save_office_hours(): void
