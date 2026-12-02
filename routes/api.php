@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\EmailAlertController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MessageMediaController;
 use App\Http\Controllers\Api\V1\PushSubscriptionController;
+use App\Http\Controllers\Api\V1\SavedReplyController;
 use App\Http\Controllers\Api\V1\VoicemailController;
 use App\Http\Controllers\Api\V1\VoiceTokenController;
 use App\Http\Middleware\EnsureOrganizationMember;
@@ -34,6 +35,7 @@ Route::prefix('v1')->name('api.v1.')->middleware('auth:sanctum')->group(function
             Route::post('conversations/{conversation}/contact', [ConversationController::class, 'chooseContact'])->name('conversations.contact');
             Route::post('conversations/{conversation}/crm-contact', [ConversationController::class, 'createContact'])->name('conversations.create-contact');
             Route::get('voicemails', [VoicemailController::class, 'index'])->name('voicemails.index');
+            Route::get('saved-replies', [SavedReplyController::class, 'index'])->name('saved-replies.index');
             Route::patch('email-alerts', EmailAlertController::class)->name('email-alerts');
             Route::post('calls', [CallController::class, 'store'])->middleware('throttle:10,1')->name('calls.store');
             Route::post('voice-token', VoiceTokenController::class)->middleware('throttle:20,1')->name('voice-token');

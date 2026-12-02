@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Pages\Tenancy\EditOrganization;
 use App\Filament\Resources\Extensions\Pages\CreateExtension;
 use App\Filament\Resources\Extensions\Pages\ListExtensions;
+use App\Filament\Resources\SavedReplies\Pages\CreateSavedReply;
 use App\Models\Extension;
 use App\Models\Organization;
 use App\Models\User;
@@ -36,6 +37,16 @@ class AdminPanelTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::setTenant($this->organization);
         Filament::bootCurrentPanel();
+    }
+
+    public function test_owner_can_add_a_saved_reply(): void
+    {
+        Livewire::test(CreateSavedReply::class)
+            ->fillForm(['title' => 'Directions', 'body' => 'We are at 12 Main Street, {first name}.'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('saved_replies', ['organization_id' => $this->organization->id, 'title' => 'Directions']);
     }
 
     public function test_owner_can_save_office_hours(): void

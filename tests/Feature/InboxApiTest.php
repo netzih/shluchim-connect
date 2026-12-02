@@ -8,6 +8,7 @@ use App\Models\Conversation;
 use App\Models\Donation;
 use App\Models\Message;
 use App\Models\Organization;
+use App\Models\SavedReply;
 use App\Models\User;
 use App\Models\Voicemail;
 use App\Services\MessageSender;
@@ -218,6 +219,18 @@ class InboxApiTest extends TestCase
         $this->patchJson($this->api('conversations.update', ['conversation' => $this->conversation->id]), ['status' => 'archived'])->assertOk();
 
         $this->assertNull($this->conversation->fresh()->awaiting_reply_since);
+    }
+
+    public function test_saved_replies_are_listed_for_the_organization_only(): void
+    {
+        Sanctum::actingAs($this->user);
+        SavedReply::factory()->for($this->organization)->create(['title' => 'Service times']);
+        SavedReply::factory()->create(['title' => 'Somebody else']);
+
+        $this->getJson($this->api('saved-replies.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Service times');
     }
 
     public function test_reading_and_archiving(): void

@@ -201,6 +201,69 @@ function ContactPicker({ org, conversationId, onChosen, onClose }) {
     );
 }
 
+/**
+ * Fills {first name} with the person's first name, or drops it when we don't know their name.
+ */
+export function fillSavedReply(body, name) {
+    const firstName = (name || '').trim().split(/\s+/)[0] || '';
+    return body
+        .replace(/\{\s*first name\s*\}/gi, firstName)
+        .replace(/ +([,.!?])/g, '$1')
+        .replace(/ {2,}/g, ' ')
+        .trim();
+}
+
+/**
+ * Lists the organization's saved replies. Choosing one puts it in the reply box to check before sending.
+ */
+function SavedReplyPicker({ org, onChoose, onClose }) {
+    const [replies, setReplies] = useState(null);
+    const [error, setError] = useState('');
+    const canManage = ['owner', 'admin'].includes(org.role);
+
+    useEffect(() => {
+        api.savedReplies(org.slug)
+            .then((result) => setReplies(result.data))
+            .catch((e) => setError(e.message));
+    }, [org.slug]);
+
+    return (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 md:items-center" onClick={onClose}>
+            <div className="safe-bottom flex max-h-[80vh] w-full max-w-md flex-col rounded-t-2xl bg-white p-5 shadow-xl md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+                <h2 className="text-lg font-semibold">Saved replies</h2>
+                <p className="mb-4 text-[15px] text-muted">Pick one to put it in the reply box. You can change it before sending.</p>
+                {error && <p className="mb-3 text-sm text-red-700">{error}</p>}
+                {replies === null && !error && <p className="py-4 text-center text-muted">Loading…</p>}
+                {replies?.length === 0 && (
+                    <p className="py-4 text-center text-[15px] text-muted">
+                        No saved replies yet.{' '}
+                        {canManage ? (
+                            <a href={`/admin/${org.slug}/saved-replies/create`} className="font-medium text-brand">
+                                Add one
+                            </a>
+                        ) : (
+                            'Ask an admin to add some.'
+                        )}
+                    </p>
+                )}
+                <ul className="-mx-2 flex-1 overflow-y-auto">
+                    {replies?.map((reply) => (
+                        <li key={reply.id}>
+                            <button onClick={() => onChoose(reply.body)} className="w-full rounded-xl px-3 py-3 text-left active:bg-mist md:hover:bg-mist">
+                                <span className="block font-medium">{reply.title}</span>
+                                <span className="line-clamp-2 block text-[15px] text-muted">{reply.body}</span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+                <button onClick={onClose} className="mt-3 w-full rounded-xl bg-mist px-4 py-3 font-medium active:bg-line">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    );
+}
+
 function VoicemailBubble({ item }) {
     return (
         <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${item.emergency ? 'bg-red-50' : 'bg-mist'} md:max-w-[70%]`}>
@@ -310,6 +373,7 @@ export default function Thread() {
     const [error, setError] = useState('');
     const [picking, setPicking] = useState(false);
     const [adding, setAdding] = useState(false);
+    const [pickingReply, setPickingReply] = useState(false);
     const [checking, setChecking] = useState(false);
     const [crmNote, setCrmNote] = useState('');
     const bottom = useRef(null);
@@ -480,6 +544,17 @@ export default function Thread() {
                 />
             )}
 
+            {pickingReply && (
+                <SavedReplyPicker
+                    org={org}
+                    onClose={() => setPickingReply(false)}
+                    onChoose={(body) => {
+                        setDraft(fillSavedReply(body, conversation.name));
+                        setPickingReply(false);
+                    }}
+                />
+            )}
+
             {adding && (
                 <AddContactForm
                     org={org}
@@ -500,6 +575,13 @@ export default function Thread() {
                 ) : !org.can_reply ? (
                     <p className="px-1 pb-2 text-center text-[15px] text-muted">Replies turn on once texting registration (A2P 10DLC) is approved.</p>
                 ) : null}
+                {canReply && (
+                    <div className="flex gap-1.5 pb-2">
+                        <button type="button" onClick={() => setPickingReply(true)} className="rounded-full border border-line px-3 py-1.5 text-[13px] font-medium active:bg-mist md:hover:bg-mist">
+                            Saved replies
+                        </button>
+                    </div>
+                )}
                 {canReply && (
                     <form onSubmit={send} className="flex items-end gap-2 pb-1">
                         <textarea

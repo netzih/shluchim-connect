@@ -250,6 +250,11 @@ class Organization extends Model
         return $this->hasMany(Call::class);
     }
 
+    public function savedReplies(): HasMany
+    {
+        return $this->hasMany(SavedReply::class)->orderBy('title');
+    }
+
     public function donations(): HasMany
     {
         return $this->hasMany(Donation::class);
