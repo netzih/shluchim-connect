@@ -12,6 +12,7 @@ use App\Models\Call;
 use App\Models\Conversation;
 use App\Models\Extension;
 use App\Models\Organization;
+use App\Models\SpecialDay;
 use App\Models\Voicemail;
 use App\Services\LineSchedule;
 use App\Services\MissedCallFollowUp;
@@ -53,6 +54,11 @@ class VoiceController extends Controller
             case LineStatus::AfterHours:
                 $call->update(['outcome' => 'after_hours']);
                 $this->afterHoursPrompt($response, $organization);
+                break;
+
+            case LineStatus::Closed:
+                $call->update(['outcome' => 'closed']);
+                $this->afterHoursPrompt($response, $organization, $this->schedule->specialDayAt($organization));
                 break;
 
             case LineStatus::Open:
@@ -362,6 +368,7 @@ class VoiceController extends Controller
         $this->say($response, $organization, match ($state) {
             LineStatus::Open => 'Here is what callers hear during office hours.',
             LineStatus::AfterHours => 'Here is what callers hear after hours.',
+            LineStatus::Closed => 'Here is what callers hear today, while the office is closed.',
             LineStatus::Shabbos => 'Here is what callers hear on Shabbos and Yom Tov.',
         });
         $response->pause(['length' => 1]);
@@ -372,7 +379,8 @@ class VoiceController extends Controller
                 break;
 
             case LineStatus::AfterHours:
-                $this->speak($response, $organization, 'after_hours', $organization->afterHoursText());
+            case LineStatus::Closed:
+                $this->speakClosedMessage($response, $organization, $state === LineStatus::Closed ? $this->schedule->specialDayAt($organization) : null);
 
                 if ($organization->offersDonationsByPhone()) {
                     $this->say($response, $organization, "To make a donation, press {$organization->donate_digit}.");
@@ -386,9 +394,15 @@ class VoiceController extends Controller
                 break;
 
             case LineStatus::Open:
-                $this->speak($response, $organization, 'greeting', $organization->greetingText());
+                $holiday = $this->schedule->specialGreetingAt($organization);
 
-                if ($organization->menu_reads_options || (blank($organization->greeting) && ! $organization->greeting_audio)) {
+                if ($holiday) {
+                    $this->speakSpecialDay($response, $organization, $holiday);
+                } else {
+                    $this->speak($response, $organization, 'greeting', $organization->greetingText());
+                }
+
+                if ($holiday || $organization->menu_reads_options || (blank($organization->greeting) && ! $organization->greeting_audio)) {
                     $this->say($response, $organization, $this->menuOptionsText($organization));
                 }
                 break;
@@ -418,12 +432,12 @@ class VoiceController extends Controller
     /**
      * The after-hours message, then voicemail. With an emergency line, callers can press its key during or right after the message.
      */
-    private function afterHoursPrompt(VoiceResponse $response, Organization $organization): void
+    private function afterHoursPrompt(VoiceResponse $response, Organization $organization, ?SpecialDay $closure = null): void
     {
         $offersDonations = $organization->offersDonationsByPhone();
 
         if (! $organization->offersEmergencyLine() && ! $offersDonations) {
-            $this->speak($response, $organization, 'after_hours', $organization->afterHoursText());
+            $this->speakClosedMessage($response, $organization, $closure);
             $response->redirect($this->url('voicemail', $organization));
 
             return;
@@ -435,7 +449,7 @@ class VoiceController extends Controller
             'action' => $this->url('after-hours-key', $organization),
             'actionOnEmptyResult' => 'true',
         ]);
-        $this->speak($gather, $organization, 'after_hours', $organization->afterHoursText());
+        $this->speakClosedMessage($gather, $organization, $closure);
 
         if ($offersDonations) {
             $this->say($gather, $organization, "To make a donation, press {$organization->donate_digit}.");
@@ -450,6 +464,27 @@ class VoiceController extends Controller
     }
 
     /**
+     * The after-hours message, or a closed day's own message when the office is closed for a special day.
+     */
+    private function speakClosedMessage(object $verb, Organization $organization, ?SpecialDay $closure): void
+    {
+        if ($closure) {
+            $this->speakSpecialDay($verb, $organization, $closure);
+        } else {
+            $this->speak($verb, $organization, 'after_hours', $organization->afterHoursText());
+        }
+    }
+
+    private function speakSpecialDay(object $verb, Organization $organization, SpecialDay $day): void
+    {
+        if ($day->audioUrl()) {
+            $verb->play($day->audioUrl());
+        } else {
+            $this->say($verb, $organization, $day->messageText($organization));
+        }
+    }
+
+    /**
      * Plays the menu. When the organization's greeting already lists the options ("menu_reads_options" off),
      * the greeting is the whole menu and is replayed on each attempt. Otherwise the app reads the options after it.
      */
@@ -461,6 +496,20 @@ class VoiceController extends Controller
             'action' => $this->url('menu', $organization, ['attempt' => $attempt]),
             'actionOnEmptyResult' => 'true',
         ]);
+
+        $holiday = $this->schedule->specialGreetingAt($organization);
+
+        // A holiday greeting replaces the usual one and doesn't list the options, so the app reads them after it.
+        if ($holiday) {
+            if ($withGreeting && $attempt === 1) {
+                $this->speakSpecialDay($gather, $organization, $holiday);
+            }
+
+            $this->say($gather, $organization, $this->menuOptionsText($organization));
+            $this->redirectWhenNothingPressed($response, $organization, $attempt);
+
+            return;
+        }
 
         $hasCustomGreeting = filled($organization->greeting) || $organization->greeting_audio;
 

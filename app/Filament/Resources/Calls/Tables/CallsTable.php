@@ -15,6 +15,7 @@ class CallsTable
         'after_hours' => 'After hours',
         'emergency' => 'Emergency, not answered',
         'shabbos' => 'Shabbos / Yom Tov',
+        'closed' => 'Closed day',
         'donation' => 'Donated by phone',
     ];
 

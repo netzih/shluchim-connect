@@ -62,6 +62,7 @@ class Call extends Model
     public const MISSED_OUTCOMES = [
         'after_hours' => 'Called after hours',
         'shabbos' => 'Called during Shabbos',
+        'closed' => 'Called on a closed day',
         'voicemail' => 'Went to voicemail',
         'emergency' => 'The emergency line didn’t answer',
     ];

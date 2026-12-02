@@ -174,8 +174,20 @@ export default function Shell() {
 }
 
 const LINE = {
-    open: { dot: 'bg-answer', title: 'Line open.', text: (line) => (line.until ? `Callers hear the menu until ${line.until}.` : 'Callers hear the menu.') },
+    open: {
+        dot: 'bg-answer',
+        title: 'Line open.',
+        text: (line) => {
+            const what = line.special_day ? `the ${line.special_day} greeting and the menu` : 'the menu';
+            return line.until ? `Callers hear ${what} until ${line.until}.` : `Callers hear ${what}.`;
+        },
+    },
     after_hours: { dot: 'bg-brand', title: 'After hours.', text: () => 'Callers hear the after-hours message.' },
+    closed: {
+        dot: 'bg-brass',
+        title: 'Closed today.',
+        text: (line) => `Callers hear the ${line.special_day ? `${line.special_day} ` : ''}message and can leave a voicemail.`,
+    },
     shabbos: { dot: 'bg-muted', title: 'Shabbos mode.', text: () => 'Callers hear the Shabbos message.' },
 };
 

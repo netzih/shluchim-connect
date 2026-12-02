@@ -250,6 +250,11 @@ class Organization extends Model
         return $this->hasMany(Call::class);
     }
 
+    public function specialDays(): HasMany
+    {
+        return $this->hasMany(SpecialDay::class);
+    }
+
     public function savedReplies(): HasMany
     {
         return $this->hasMany(SavedReply::class)->orderBy('title');

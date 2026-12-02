@@ -536,6 +536,7 @@ class EditOrganization extends EditTenantProfile
                     LineStatus::Open => 'Right now, callers hear the menu',
                     LineStatus::AfterHours => 'Right now, callers hear the after-hours message',
                     LineStatus::Shabbos => 'Right now, callers hear the Shabbos message',
+                    LineStatus::Closed => 'Right now, callers hear today\'s closed message',
                 })
                 ->color('gray')
                 ->disabled(),

@@ -43,6 +43,7 @@ class MeController extends Controller
                 'line' => [
                     'status' => $schedule->statusAt($organization)->value,
                     'until' => $schedule->closesAt($organization)?->format('g:i A'),
+                    'special_day' => $schedule->specialDayAt($organization)?->name,
                 ],
             ])->values(),
         ]);

@@ -4,13 +4,15 @@ namespace App\Services;
 
 use App\Enums\LineStatus;
 use App\Models\Organization;
+use App\Models\SpecialDay;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use PhpZmanim\JewishDate;
 use PhpZmanim\Zman;
 
 /**
- * Decides whether an organization's line is open, closed for the night, or closed for Shabbos / Yom Tov.
+ * Decides whether an organization's line is open, closed for the night, closed for a special day, or closed for
+ * Shabbos / Yom Tov.
  */
 class LineSchedule
 {
@@ -22,7 +24,36 @@ class LineSchedule
             return LineStatus::Shabbos;
         }
 
+        if ($this->specialDayAt($organization, $now)?->isClosure()) {
+            return LineStatus::Closed;
+        }
+
         return $this->isWithinOfficeHours($organization, $now) ? LineStatus::Open : LineStatus::AfterHours;
+    }
+
+    /**
+     * Today's special day, if any. A closure wins over a holiday greeting on the same day.
+     */
+    public function specialDayAt(Organization $organization, ?CarbonInterface $moment = null): ?SpecialDay
+    {
+        $now = CarbonImmutable::instance($moment ?? now())->setTimezone($organization->timezone);
+
+        return $organization->specialDays()
+            ->where('enabled', true)
+            ->get()
+            ->filter(fn (SpecialDay $day): bool => $day->occursOn($now, $organization->in_israel))
+            ->sortBy(fn (SpecialDay $day): string => ($day->isClosure() ? '0' : '1').($day->holiday ? '1' : '0').str_pad((string) $day->id, 10, '0', STR_PAD_LEFT))
+            ->first();
+    }
+
+    /**
+     * The holiday greeting that replaces the usual greeting today, if any.
+     */
+    public function specialGreetingAt(Organization $organization, ?CarbonInterface $moment = null): ?SpecialDay
+    {
+        $day = $this->specialDayAt($organization, $moment);
+
+        return $day && ! $day->isClosure() ? $day : null;
     }
 
     /**
