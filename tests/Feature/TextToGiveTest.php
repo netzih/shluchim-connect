@@ -67,7 +67,8 @@ class TextToGiveTest extends TestCase
 
         $conversation = Conversation::sole();
         Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => str_starts_with($job->body, 'Thank you! Give to Chabad Test Center here: ')
-            && str_contains($job->body, "d={$conversation->give_token}"));
+            && str_contains($job->body, "d={$conversation->give_token}")
+            && str_ends_with($job->body, ' Reply STOP to opt out.'));
         $this->assertSame('Give', $conversation->last_preview);
     }
 
@@ -83,7 +84,7 @@ class TextToGiveTest extends TestCase
         $this->savedCard();
 
         $this->textIn('give 36', 'SM1');
-        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->body === 'Reply 1 to give $36 to Chabad Test Center with your Visa ending 4242, or 2 to use a different card.');
+        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->body === 'Reply 1 to give $36 to Chabad Test Center with your Visa ending 4242, or 2 to use a different card. Reply STOP to opt out.');
         Queue::assertNotPushed(ChargeTextGift::class);
 
         $this->textIn('1', 'SM2');

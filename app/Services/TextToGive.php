@@ -11,11 +11,14 @@ use App\Models\Donation;
  * Donating by text. "GIVE" (or "DONATE") gets a link to the donate page. "GIVE 36" from someone with a
  * saved card asks them to reply 1 to confirm (or 2 for a link instead); otherwise it sends a link with the
  * amount filled in. Replies "1" and "2" only count within a few minutes of that question. Every reply is an
- * automated text, so on Shabbos and Yom Tov it waits until after havdalah.
+ * automated text, so on Shabbos and Yom Tov it waits until after havdalah, and each ends with how to opt out,
+ * as the texting registration promises.
  */
 class TextToGive
 {
     public const CONFIRM_MINUTES = 15;
+
+    public const OPT_OUT_FOOTER = 'Reply STOP to opt out.';
 
     private const KEYWORD = '/^(?:GIVE|DONATE)(?:\s+\$?(\d{1,6}(?:\.\d{1,2})?))?$/i';
 
@@ -76,6 +79,6 @@ class TextToGive
 
     private function reply(Conversation $conversation, string $body): void
     {
-        SendAutomatedText::dispatch($conversation, $body, 'donation');
+        SendAutomatedText::dispatch($conversation, $body.' '.self::OPT_OUT_FOOTER, 'donation');
     }
 }
