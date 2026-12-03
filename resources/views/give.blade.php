@@ -84,7 +84,7 @@
             @if ($savePhoneEnding)
                 <label id="save-card" class="flex items-start gap-3 text-[15px]">
                     <input type="checkbox" name="save_card" class="mt-0.5 h-5 w-5 shrink-0 accent-brand">
-                    <span>Save this card so I can give again by texting <strong>GIVE</strong> and an amount from my phone ending {{ $savePhoneEnding }}.</span>
+                    <span>Save this card so I can give again by texting <strong>GIVE</strong> and an amount from my phone ending {{ $savePhoneEnding }}. <span class="text-muted">Msg &amp; data rates may apply. Reply STOP to opt out.</span></span>
                 </label>
             @endif
 

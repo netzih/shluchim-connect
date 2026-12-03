@@ -102,6 +102,17 @@ class DonatePageTest extends TestCase
             && $request->header('Idempotency-Key')[0] === $donation->reference);
     }
 
+    public function test_the_save_card_offer_discloses_rates_and_how_to_opt_out(): void
+    {
+        $this->withoutVite();
+        $conversation = Conversation::factory()->for($this->organization)->create(['phone' => '+14155550123']);
+
+        $this->get($conversation->giveUrl())
+            ->assertOk()
+            ->assertSee('from my phone ending 0123.', false)
+            ->assertSee('Msg &amp; data rates may apply. Reply STOP to opt out.', false);
+    }
+
     public function test_a_donor_who_came_from_a_text_can_save_their_card(): void
     {
         $this->stripeSucceeds();
