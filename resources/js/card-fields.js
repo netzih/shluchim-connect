@@ -14,7 +14,30 @@ function loadScript(url) {
     });
 }
 
+const greetedFrames = new WeakSet();
+
+/**
+ * PayArc's markup starts each card iframe with an inline onload="getStyles(this)", which hands the frame its
+ * CSS and this page's address. Until a frame has that address it never reports back, so no session is made and
+ * tokenizing fails with "Please enter your card details". The page's CSP blocks inline handlers, so this makes
+ * the same call from a listener.
+ */
+function greetPayarcFrames(container) {
+    if (!container || container.dataset.payarcGreeter) return;
+    container.dataset.payarcGreeter = '1';
+
+    const greet = (frame) => {
+        if (greetedFrames.has(frame)) return;
+        greetedFrames.add(frame);
+        frame.addEventListener('load', () => window.getStyles?.(frame));
+    };
+
+    new MutationObserver(() => container.querySelectorAll('iframe').forEach(greet)).observe(container, { childList: true, subtree: true });
+}
+
 export async function mountPayarc(config, onFieldError) {
+    greetPayarcFrames(document.getElementById('card-fields'));
+
     const handles = await window.PayarcHostedFields.mount({
         clientId: config.publicKey,
         scriptUrl: config.scriptUrl,
