@@ -8,11 +8,12 @@ use App\Notifications\MonthlyGiftStarted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 /**
- * Everything after a gift goes through: it shows in the donor's conversation, the donor gets a thank-you
- * text (held until after Shabbos like every automated text), the app emails the receipt when the
- * organization chose that, and the gift goes to the CRM.
+ * Everything after a gift goes through: the gift goes to the CRM, it shows in the donor's conversation,
+ * the donor gets a thank-you text with the CRM's receipt link (held until after Shabbos like every
+ * automated text), and the app emails the receipt when the organization chose that.
  */
 class FollowUpDonation implements ShouldQueue
 {
@@ -31,17 +32,28 @@ class FollowUpDonation implements ShouldQueue
         $organization = $donation->organization;
         $conversation = $donation->conversation;
         $emailsReceipt = $organization->receipt_sender === 'app' && filled($donation->donor_email);
+        $thanksByText = $conversation && $donation->source !== 'monthly';
+
+        // The CRM first, so the thank-you text can link to the CRM's receipt page. If the CRM can't be
+        // reached, the text goes without the link and the gift is synced on the queue's retries.
+        if ($thanksByText) {
+            try {
+                app()->call([new SyncDonationToCrm($donation), 'handle']);
+            } catch (Throwable $exception) {
+                report($exception);
+                SyncDonationToCrm::dispatch($donation);
+            }
+            $donation->refresh();
+        } else {
+            SyncDonationToCrm::dispatch($donation);
+        }
 
         // Later months of a monthly gift get their receipt, without a text or an unread conversation each month.
-        if ($conversation && $donation->source !== 'monthly') {
+        if ($thanksByText) {
             $conversation->recordInbound("💝 Donation {$donation->amountForDisplay()}", needsReply: false);
 
             if ($organization->sms_active && $organization->sms_outbound_enabled && ! $conversation->isOptedOut()) {
-                SendAutomatedText::dispatch(
-                    $conversation,
-                    "Thank you for your {$donation->amountForDisplay()}".($donation->recurring_gift_id ? ' monthly' : '')." gift to {$organization->name}!".($emailsReceipt ? ' Your receipt is on its way by email.' : ''),
-                    'donation_thanks',
-                );
+                SendAutomatedText::dispatch($conversation, $this->thanks($donation, $emailsReceipt), 'donation_thanks');
             }
         }
 
@@ -52,7 +64,21 @@ class FollowUpDonation implements ShouldQueue
         if ($donation->source !== 'monthly' && $donation->recurring_gift_id && ! $emailsReceipt && filled($donation->donor_email)) {
             Notification::route('mail', [$donation->donor_email => $donation->donor_name])->notify(new MonthlyGiftStarted($donation->recurringGift));
         }
+    }
 
-        SyncDonationToCrm::dispatch($donation);
+    /**
+     * "Thank you for your $36 gift to Chabad House! Your receipt: https://… Reply STOP to opt out."
+     */
+    private function thanks(Donation $donation, bool $emailsReceipt): string
+    {
+        $thanks = "Thank you for your {$donation->amountForDisplay()}".($donation->recurring_gift_id ? ' monthly' : '')." gift to {$donation->organization->name}!";
+
+        $receipt = match (true) {
+            filled($donation->receipt_url) => " Your receipt: {$donation->receipt_url}",
+            $emailsReceipt => ' Your receipt is on its way by email.',
+            default => '',
+        };
+
+        return $thanks.$receipt.' Reply STOP to opt out.';
     }
 }

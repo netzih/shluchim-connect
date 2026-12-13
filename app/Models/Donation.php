@@ -23,7 +23,7 @@ class Donation extends Model
     protected $fillable = [
         'reference', 'organization_id', 'conversation_id', 'call_id', 'recurring_gift_id', 'source', 'processor', 'amount_cents', 'status',
         'charge_id', 'card_brand', 'card_last4', 'donor_name', 'donor_email', 'donor_phone', 'dedication',
-        'failure_message', 'receipt_sent_at', 'crm_activity_id',
+        'failure_message', 'receipt_sent_at', 'crm_activity_id', 'receipt_url',
     ];
 
     protected $attributes = [

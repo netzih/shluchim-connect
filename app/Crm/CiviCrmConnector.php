@@ -226,6 +226,23 @@ class CiviCrmConnector implements CrmConnector
         return $id;
     }
 
+    /**
+     * From the Receipt Links extension (org.chabadrichmond.receiptlinks), which signs the link with the
+     * site key. Sites without it answer with an unknown-entity error, so there is no link.
+     */
+    public function receiptUrl(string $crmDonationId): ?string
+    {
+        try {
+            $links = $this->call('ReceiptLink', 'get', ['where' => [['contribution_id', '=', (int) $crmDonationId]]]);
+        } catch (CrmException) {
+            return null;
+        }
+
+        $url = $links[0]['url'] ?? null;
+
+        return is_string($url) && str_starts_with($url, 'https://') ? $url : null;
+    }
+
     public function contactUrl(string $contactId): ?string
     {
         return rtrim((string) $this->organization->crm_url, '/').'/wp-admin/admin.php?page=CiviCRM&q=civicrm/contact/view&reset=1&cid='.urlencode($contactId);

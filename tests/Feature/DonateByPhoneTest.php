@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Jobs\FollowUpDonation;
 use App\Jobs\SendAutomatedText;
-use App\Jobs\SyncDonationToCrm;
 use App\Models\Call;
 use App\Models\Donation;
 use App\Models\Organization;
@@ -212,8 +211,7 @@ class DonateByPhoneTest extends TestCase
 
         (new FollowUpDonation($donation))->handle();
 
-        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->body === 'Thank you for your $18 gift to Chabad Test Center!');
-        Queue::assertPushed(SyncDonationToCrm::class);
+        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->body === 'Thank you for your $18 gift to Chabad Test Center! Reply STOP to opt out.');
     }
 
     public function test_a_failed_phone_payment_charges_nothing(): void

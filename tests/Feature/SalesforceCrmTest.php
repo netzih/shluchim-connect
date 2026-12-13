@@ -446,6 +446,22 @@ class SalesforceCrmTest extends TestCase
             && $request->data() === ['FirstName' => 'Moshe', 'LastName' => 'Cohen', 'MobilePhone' => '(510) 555-3121']);
     }
 
+    public function test_a_caller_known_only_by_their_number_gets_it_as_their_last_name(): void
+    {
+        Http::fake([
+            'acme.my.salesforce.com/services/oauth2/token' => Http::response(['access_token' => 'token-1', 'instance_url' => 'https://acme.my.salesforce.com']),
+            'acme.my.salesforce.com/services/data/*/sobjects/Contact' => Http::response(['id' => '003000000000088AAA', 'success' => true], 201),
+        ]);
+
+        CrmManager::for($this->organization)->createContact('+15105553121', '', '');
+        CrmManager::for($this->organization)->createContact('+15105553121', 'Moshe', '');
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::API.'/sobjects/Contact'
+            && $request->data() === ['LastName' => '(510) 555-3121', 'MobilePhone' => '(510) 555-3121']);
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::API.'/sobjects/Contact'
+            && $request->data() === ['LastName' => 'Moshe', 'MobilePhone' => '(510) 555-3121']);
+    }
+
     public function test_a_duplicate_rule_block_is_reported_in_salesforces_words(): void
     {
         Http::fake([

@@ -83,8 +83,9 @@ class SalesforceConnector implements CrmConnector
     public function createContact(string $e164, string $firstName, string $lastName, ?string $email = null): CrmContact
     {
         $values = array_filter([
-            'FirstName' => $firstName,
-            'LastName' => $lastName,
+            'FirstName' => $lastName !== '' ? $firstName : '',
+            // Salesforce requires a last name; a caller known only by their number gets it as their name.
+            'LastName' => $lastName !== '' ? $lastName : ($firstName !== '' ? $firstName : PhoneNumber::display($e164)),
             'MobilePhone' => PhoneNumber::display($e164),
             'Email' => $email,
             'OwnerId' => $this->organization->crm_source_contact_id ?: null,
@@ -197,6 +198,14 @@ class SalesforceConnector implements CrmConnector
         $object = str_starts_with($contactId, '00Q') ? 'Lead' : 'Contact';
         $response = $this->request('PATCH', "/sobjects/{$object}/".rawurlencode($contactId), [$field => true]);
         $response->successful() || $this->fail("{$object} update", $response);
+    }
+
+    /**
+     * Salesforce has no donor-facing receipt page.
+     */
+    public function receiptUrl(string $crmDonationId): ?string
+    {
+        return null;
     }
 
     public function contactUrl(string $contactId): ?string

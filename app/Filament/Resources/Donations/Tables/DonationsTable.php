@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Donations\Tables;
 
 use App\Models\Donation;
 use App\Support\PhoneNumber;
+use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -49,6 +50,14 @@ class DonationsTable
             ->filters([
                 SelectFilter::make('status')->options(self::STATUSES),
                 SelectFilter::make('source')->options(Donation::SOURCES),
+            ])
+            ->recordActions([
+                // The donor's receipt on the CRM's site, the same link their thank-you text has.
+                Action::make('receipt')
+                    ->label('Receipt')
+                    ->icon('heroicon-o-document-text')
+                    ->url(fn (Donation $record): ?string => $record->receipt_url, shouldOpenInNewTab: true)
+                    ->visible(fn (Donation $record): bool => filled($record->receipt_url)),
             ]);
     }
 }
