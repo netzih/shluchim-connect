@@ -169,6 +169,8 @@ class DonationFollowUpTest extends TestCase
             $params = json_decode($request['params'], true);
 
             return $params['values']['first_name'] === '' && $params['values']['last_name'] === ''
+                && $params['values']['display_name'] === '(415) 555-0123'
+                && $params['values']['sort_name'] === '(415) 555-0123'
                 && $params['chain']['phone'][2]['values']['phone'] === '(415) 555-0123'
                 && ! isset($params['chain']['email']);
         });

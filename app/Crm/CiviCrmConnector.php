@@ -77,8 +77,14 @@ class CiviCrmConnector implements CrmConnector
             $chain['email'] = ['Email', 'create', ['values' => ['contact_id' => '$id', 'email' => $email, 'is_primary' => true]]];
         }
 
+        $values = ['contact_type' => 'Individual', 'first_name' => $firstName, 'last_name' => $lastName, 'source' => 'Shluchim Connect'];
+
+        if (trim("{$firstName}{$lastName}") === '') {
+            $values['display_name'] = $values['sort_name'] = $email ?: PhoneNumber::display($e164);
+        }
+
         $created = $this->call('Contact', 'create', [
-            'values' => ['contact_type' => 'Individual', 'first_name' => $firstName, 'last_name' => $lastName, 'source' => 'Shluchim Connect'],
+            'values' => $values,
             'chain' => $chain,
         ]);
 
