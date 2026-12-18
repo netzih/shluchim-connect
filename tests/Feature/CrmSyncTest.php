@@ -208,6 +208,64 @@ class CrmSyncTest extends TestCase
         Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), 'Activity/create'));
     }
 
+    public function test_a_recent_match_is_trusted_without_asking_the_crm(): void
+    {
+        $this->fakeCivi([]);
+        $message = $this->inboundMessage();
+        $message->conversation->update(['crm_match_status' => 'matched', 'crm_contact_id' => '42', 'crm_matched_at' => now()->subMinutes(5)]);
+
+        $this->runSync($message);
+
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), 'Phone/get'));
+        $this->assertSame('555', $message->fresh()->crm_activity_id);
+    }
+
+    public function test_a_contact_merged_into_another_is_followed_to_the_record_that_has_the_number_now(): void
+    {
+        $this->fakeCivi([['contact_id' => 77, 'contact_id.display_name' => 'Moshe Cohen', 'contact_id.contact_type' => 'Individual']]);
+        $message = $this->inboundMessage();
+        $message->conversation->update(['crm_match_status' => 'matched', 'crm_contact_id' => '2569', 'contact_name' => null, 'crm_matched_at' => now()->subMinutes(30)]);
+
+        $this->runSync($message);
+
+        $conversation = $message->conversation->fresh();
+        $this->assertSame('matched', $conversation->crm_match_status);
+        $this->assertSame('77', $conversation->crm_contact_id);
+        $this->assertSame('Moshe Cohen', $conversation->contact_name);
+        $this->assertSame(77, $this->sentValues('create')['source_contact_id']);
+    }
+
+    public function test_a_contact_picked_from_several_sharing_the_number_stays_picked(): void
+    {
+        $this->fakeCivi([
+            ['contact_id' => 42, 'contact_id.display_name' => 'Moshe Cohen', 'contact_id.contact_type' => 'Individual'],
+            ['contact_id' => 43, 'contact_id.display_name' => 'Rivka Cohen', 'contact_id.contact_type' => 'Individual'],
+        ]);
+        $message = $this->inboundMessage();
+        $message->conversation->update(['crm_match_status' => 'matched', 'crm_contact_id' => '43', 'contact_name' => 'Rivka Cohen', 'crm_matched_at' => now()->subDay()]);
+
+        $this->runSync($message);
+
+        $conversation = $message->conversation->fresh();
+        $this->assertSame('matched', $conversation->crm_match_status);
+        $this->assertSame('43', $conversation->crm_contact_id);
+        $this->assertTrue($conversation->crm_matched_at->greaterThan(now()->subMinute()));
+        $this->assertSame(43, $this->sentValues('create')['source_contact_id']);
+    }
+
+    public function test_a_contact_known_only_by_their_number_keeps_the_caller_id_name(): void
+    {
+        $this->fakeCivi([['contact_id' => 88, 'contact_id.display_name' => '(510) 555-3121', 'contact_id.contact_type' => 'Individual']]);
+        $message = $this->inboundMessage();
+        $message->conversation->update(['contact_name' => 'COHEN MOSHE']);
+
+        $this->runSync($message);
+
+        $conversation = $message->conversation->fresh();
+        $this->assertSame('88', $conversation->crm_contact_id);
+        $this->assertSame('COHEN MOSHE', $conversation->contact_name);
+    }
+
     public function test_an_already_logged_message_is_not_logged_again(): void
     {
         $this->fakeCivi([['contact_id' => 42, 'contact_id.display_name' => 'Moshe Cohen']]);

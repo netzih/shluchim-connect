@@ -234,9 +234,10 @@ class CiviCrmConnector implements CrmConnector
 
     /**
      * From the Receipt Links extension (org.chabadrichmond.receiptlinks), which signs the link with the
-     * site key. Sites without it answer with an unknown-entity error, so there is no link.
+     * site key. Sites without it answer with an unknown-entity error, so there is no link. When the donor
+     * has no name yet, the extension's page asks for it (needs_name).
      */
-    public function receiptUrl(string $crmDonationId): ?string
+    public function receiptLink(string $crmDonationId): ?CrmReceiptLink
     {
         try {
             $links = $this->call('ReceiptLink', 'get', ['where' => [['contribution_id', '=', (int) $crmDonationId]]]);
@@ -246,7 +247,9 @@ class CiviCrmConnector implements CrmConnector
 
         $url = $links[0]['url'] ?? null;
 
-        return is_string($url) && str_starts_with($url, 'https://') ? $url : null;
+        return is_string($url) && str_starts_with($url, 'https://')
+            ? new CrmReceiptLink($url, (bool) ($links[0]['needs_name'] ?? false))
+            : null;
     }
 
     public function contactUrl(string $contactId): ?string

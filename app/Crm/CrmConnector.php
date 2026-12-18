@@ -55,7 +55,7 @@ interface CrmConnector
      * A link to the donor's receipt for a gift logged with logDonation(), shown on the CRM's own site, or
      * null when the CRM has none (for CiviCRM, without the Receipt Links extension).
      */
-    public function receiptUrl(string $crmDonationId): ?string;
+    public function receiptLink(string $crmDonationId): ?CrmReceiptLink;
 
     /**
      * Marks the contact as not wanting text messages.

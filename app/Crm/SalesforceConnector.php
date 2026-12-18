@@ -203,7 +203,7 @@ class SalesforceConnector implements CrmConnector
     /**
      * Salesforce has no donor-facing receipt page.
      */
-    public function receiptUrl(string $crmDonationId): ?string
+    public function receiptLink(string $crmDonationId): ?CrmReceiptLink
     {
         return null;
     }

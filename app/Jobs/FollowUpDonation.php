@@ -36,9 +36,12 @@ class FollowUpDonation implements ShouldQueue
 
         // The CRM first, so the thank-you text can link to the CRM's receipt page. If the CRM can't be
         // reached, the text goes without the link and the gift is synced on the queue's retries.
+        $receiptNeedsName = false;
         if ($thanksByText) {
             try {
-                app()->call([new SyncDonationToCrm($donation), 'handle']);
+                $sync = new SyncDonationToCrm($donation);
+                app()->call([$sync, 'handle']);
+                $receiptNeedsName = $sync->receiptNeedsName;
             } catch (Throwable $exception) {
                 report($exception);
                 SyncDonationToCrm::dispatch($donation);
@@ -53,7 +56,7 @@ class FollowUpDonation implements ShouldQueue
             $conversation->recordInbound("💝 Donation {$donation->amountForDisplay()}", needsReply: false);
 
             if ($organization->sms_active && $organization->sms_outbound_enabled && ! $conversation->isOptedOut()) {
-                SendAutomatedText::dispatch($conversation, $this->thanks($donation, $emailsReceipt), 'donation_thanks');
+                SendAutomatedText::dispatch($conversation, $this->thanks($donation, $emailsReceipt, $receiptNeedsName), 'donation_thanks');
             }
         }
 
@@ -67,13 +70,15 @@ class FollowUpDonation implements ShouldQueue
     }
 
     /**
-     * "Thank you for your $36 gift to Chabad House! Your receipt: https://… Reply STOP to opt out."
+     * "Thank you for your $36 gift to Chabad House! Your receipt: https://… Reply STOP to opt out." When the
+     * CRM has no name for the donor, the link asks them to add it, so the receipt is made out to them.
      */
-    private function thanks(Donation $donation, bool $emailsReceipt): string
+    private function thanks(Donation $donation, bool $emailsReceipt, bool $receiptNeedsName): string
     {
         $thanks = "Thank you for your {$donation->amountForDisplay()}".($donation->recurring_gift_id ? ' monthly' : '')." gift to {$donation->organization->name}!";
 
         $receipt = match (true) {
+            filled($donation->receipt_url) && $receiptNeedsName => " Add your name for your receipt: {$donation->receipt_url}",
             filled($donation->receipt_url) => " Your receipt: {$donation->receipt_url}",
             $emailsReceipt => ' Your receipt is on its way by email.',
             default => '',

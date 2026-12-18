@@ -153,7 +153,7 @@ class DonationFollowUpTest extends TestCase
             '*/api4/Phone/get' => Http::response(['values' => []]),
             '*/api4/Contact/create' => Http::response(['values' => [['id' => 88]]]),
             '*/api4/Contribution/create' => Http::response(['values' => [['id' => 778]]]),
-            '*/api4/ReceiptLink/get' => Http::response(['values' => [['contribution_id' => 778, 'url' => 'https://crm.example.org/civicrm/receipt/?id=778&cs=fedcba9876543210']]]),
+            '*/api4/ReceiptLink/get' => Http::response(['values' => [['contribution_id' => 778, 'url' => 'https://crm.example.org/civicrm/receipt/?id=778&cs=fedcba9876543210', 'needs_name' => true]]]),
         ]);
         $donation = $this->donation(['source' => 'phone', 'donor_name' => null, 'donor_email' => null]);
 
@@ -174,7 +174,7 @@ class DonationFollowUpTest extends TestCase
                 && $params['chain']['phone'][2]['values']['phone'] === '(415) 555-0123'
                 && ! isset($params['chain']['email']);
         });
-        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => str_contains($job->body, 'Your receipt: https://crm.example.org/civicrm/receipt/?id=778'));
+        Queue::assertPushed(SendAutomatedText::class, fn (SendAutomatedText $job): bool => $job->body === 'Thank you for your $36 gift to Chabad Test Center! Add your name for your receipt: https://crm.example.org/civicrm/receipt/?id=778&cs=fedcba9876543210 Reply STOP to opt out.');
     }
 
     public function test_without_the_receipt_links_extension_the_text_has_no_link(): void

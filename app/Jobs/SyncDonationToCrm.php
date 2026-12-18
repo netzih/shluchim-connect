@@ -20,6 +20,11 @@ class SyncDonationToCrm implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 5;
 
+    /**
+     * Set by handle(): the CRM has no name for the donor, so the receipt page will ask for one.
+     */
+    public bool $receiptNeedsName = false;
+
     /** @var list<int> */
     public array $backoff = [30, 120, 600, 1800];
 
@@ -66,8 +71,9 @@ class SyncDonationToCrm implements ShouldBeUnique, ShouldQueue
             ])->save();
         }
 
-        if ($url = $crm->receiptUrl($donation->crm_activity_id)) {
-            $donation->forceFill(['receipt_url' => $url])->save();
+        if ($link = $crm->receiptLink($donation->crm_activity_id)) {
+            $donation->forceFill(['receipt_url' => $link->url])->save();
+            $this->receiptNeedsName = $link->needsName;
         }
     }
 }
