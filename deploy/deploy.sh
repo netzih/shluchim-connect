@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Deploys ~/dev/connect to connect.example.com (Plesk, my-server subscription).
+# Deploys this project to the server described in .env.deploy, which is not committed. Example:
+#   DEPLOY_HOST=my-server                                  (an SSH host or alias)
+#   DEPLOY_DIR=/var/www/vhosts/example.com/connect.example.com
+#   DEPLOY_PHP=/opt/plesk/php/8.4/bin/php
 # Usage: deploy/deploy.sh [--vendor]   (--vendor rebuilds and uploads production dependencies)
 set -euo pipefail
 
-HOST=my-server
-DIR=/var/www/vhosts/example.com/connect.example.com
-PHP=/opt/plesk/php/8.4/bin/php
 cd "$(dirname "$0")/.."
+
+if [[ ! -f .env.deploy ]]; then
+    echo "Missing .env.deploy; see the example at the top of deploy/deploy.sh." >&2
+    exit 1
+fi
+source ./.env.deploy
+HOST=${DEPLOY_HOST:?Set DEPLOY_HOST in .env.deploy}
+DIR=${DEPLOY_DIR:?Set DEPLOY_DIR in .env.deploy}
+PHP=${DEPLOY_PHP:?Set DEPLOY_PHP in .env.deploy}
 
 npm run build >/dev/null
 
